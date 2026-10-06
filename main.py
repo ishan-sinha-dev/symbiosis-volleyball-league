@@ -1,4 +1,4 @@
-"""Symbiosis Volleyball League auction backend. Run: uvicorn main:app --host 0.0.0.0 --port 8000"""
+"""Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
 import asyncio, csv, io, json, os, re, secrets, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse

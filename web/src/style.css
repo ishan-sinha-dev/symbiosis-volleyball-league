@@ -61,3 +61,4 @@ table { width:100%; border-collapse:collapse } td,th { text-align:left; padding:
 @keyframes pop { from { transform:scale(.3); opacity:0 } to { transform:scale(1); opacity:1 } }
 @keyframes bump { 0% { transform:scale(1.25) } 100% { transform:scale(1) } }
 @keyframes fade { from { opacity:0 } }
+#credit { text-align:center; padding:22px 12px 30px; color:var(--mut); font-size:13px; letter-spacing:.5px; display:block !important; visibility:visible !important; opacity:1 !important }

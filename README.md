@@ -55,3 +55,7 @@ web/src/style.css
 ```
 
 State lives in `state.json`; delete it to start a completely fresh auction.
+
+## Credits & license
+
+Designed and built by **Ishan Sinha** (Batch 23-27). All rights reserved - see [LICENSE](LICENSE).
