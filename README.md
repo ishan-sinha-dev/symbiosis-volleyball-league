@@ -1,13 +1,62 @@
-# Symbiosis Volleyball League 26-27 - Player Auction
+# 🏐 Symbiosis Volleyball League 26-27 — Player Auction
 
-FastAPI backend + React (Vite) frontend. Admin runs the auction; team captains view only.
+A live player-auction web app for the Symbiosis Volleyball League 26-27. The admin runs the auction from one screen; all 8 team captains watch the same live view on their own devices and see purses, bids and squads update instantly.
 
-## Run
-```
+**Stack:** Python (FastAPI) backend · React (Vite) frontend · live updates over Server-Sent Events · state saved to a local JSON file (no database needed).
+
+## Features
+
+- **Admin + team logins.** One admin account and one login per team (Black Huskers, SETPOINT, Sets on the Beach, Spike Syndicates, Symbi Spikers, V Pookie, Volley Rogers, Aces). Captains are **view-only**; only the admin can bid, sell or edit anything.
+- **Live auction stage.** The current player appears on every screen with their details, a large animated price and the leading team. Bidding is done in the room and recorded by the admin.
+- **Purses.** Each team starts with ₹20 Lakh (editable). A bid can never exceed a team's remaining purse.
+- **Tiered bid increments.** Starting price ₹20,000. Each bid raises by ₹20,000 below ₹1 Lakh, ₹35,000 from ₹1 Lakh to ₹3 Lakh, and ₹50,000 from ₹3 Lakh onwards. All tiers, the base price and an optional max squad size are editable.
+- **Sell options.** Admin taps a team to bid, then SOLD, or UNSOLD. Or use "Sell directly" to assign a player to a team for any agreed amount. Undo last bid and put-back-to-pool are available.
+- **Unsold list.** Unsold players are listed, and the admin can assign any of them to a team later with a price, or send them all back to the pool.
+- **Amounts in words.** Prices and purses show as e.g. "₹ 1 Lakh 35 Thousand", not raw digits.
+- **Celebration screens.** A full-screen SOLD / UNSOLD overlay with confetti on every connected device.
+- **Players tab.** Searchable, filterable cards (all / pool / sold / unsold) with every column from the registration sheet.
+- **Teams tab.** Each team's captain, purse left, amount spent and squad with the price paid for each player. Admin can release a player (price is refunded).
+- **Admin tab.** Import players from CSV, add or delete players, edit team names, captains, passwords and purses, edit bid rules, reset the auction.
+
+## Run it
+
+Requirements: Python 3.10+, Node 18+.
+
+```bash
 pip install fastapi uvicorn
 cd web && npm install && npm run build && cd ..
 python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
-Open http://localhost:8000. Put the players CSV at `players.csv` (or import it from Admin) before the first start.
 
-Default logins: `admin` / `admin123`; teams use the team name (e.g. `aces`) with the captain's first name as password. Change them in the Admin tab.
+Open http://localhost:8000. For other devices on the same Wi-Fi, use `http://<your-pc-ip>:8000`.
+
+During frontend development, run `npm run dev` inside `web` (it proxies `/api` to port 8000).
+
+## Adding the players
+
+Export the registration Google Sheet as CSV (File → Download → CSV), then either:
+
+- save it as `players.csv` in the project root before the first start (loaded automatically when there are no players), or
+- upload it in **Admin → Import players**.
+
+The first column with "name" in its header becomes the player name. Email, phone, timestamp and similar columns are hidden; everything else is shown on the player card. `players.csv` and `state.json` are git-ignored because they hold personal data and passwords.
+
+## Logins
+
+| Who | User | Default password |
+|---|---|---|
+| Admin | `admin` | `admin123` |
+| Team captain | team name in lowercase, no spaces (e.g. `aces`, `blackhuskers`) | captain's first name in lowercase (e.g. `ishan`) |
+
+Change every password in the Admin tab before sharing the link with captains.
+
+## Project layout
+
+```
+main.py          FastAPI app: auth, auction rules, live event stream, JSON persistence
+test_main.py     Smoke test of the auction flow (python test_main.py)
+web/src/App.jsx  React UI (login, auction stage, players, teams, admin)
+web/src/style.css
+```
+
+State lives in `state.json`; delete it to start a completely fresh auction.
