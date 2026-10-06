@@ -43,12 +43,7 @@ The first column with "name" in its header becomes the player name. Email, phone
 
 ## Logins
 
-| Who | User | Default password |
-|---|---|---|
-| Admin | `admin` | `admin123` |
-| Team captain | team name in lowercase, no spaces (e.g. `aces`, `blackhuskers`) | captain's first name in lowercase (e.g. `ishan`) |
-
-Change every password in the Admin tab before sharing the link with captains.
+There is one admin login and one login per team. The admin manages the team logins and passwords from the Admin tab.
 
 ## Project layout
 
