@@ -49,7 +49,7 @@ function Login({ onLogin }) {
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
       <span className="mut">Tap your team to enter</span>
       <div className="teampick">
-        {teams.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={44} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
+        {teams.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
       </div>
       <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
       {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
