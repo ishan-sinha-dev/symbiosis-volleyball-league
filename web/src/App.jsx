@@ -38,7 +38,7 @@ function Login({ onLogin }) {
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
       <input placeholder="Team name or admin" value={user} onChange={e => setUser(e.target.value)} autoFocus />
       <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
-      <button className="pri big">Enter the auction</button>
+      <button className="pri" style={{ padding: "9px 16px", fontSize: 14 }}>Enter the auction</button>
       <span className="err">{err}</span>
     </form>
   )
