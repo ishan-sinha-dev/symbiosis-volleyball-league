@@ -1,4 +1,4 @@
-"""Symbiosis Volleyball League 26-27 auction backend. Run: uvicorn main:app --host 0.0.0.0 --port 8000"""
+"""Symbiosis Volleyball League auction backend. Run: uvicorn main:app --host 0.0.0.0 --port 8000"""
 import asyncio, csv, io, json, os, re, secrets, time
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse

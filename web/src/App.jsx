@@ -32,7 +32,6 @@ function Login({ onLogin }) {
     <form className="card login" onSubmit={go}>
       <div style={{ fontSize: 60 }}>🏐</div>
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <b style={{ color: 'var(--acc)', letterSpacing: 4 }}>PLAYER AUCTION</b>
       <input placeholder="Team name or admin" value={user} onChange={e => setUser(e.target.value)} autoFocus />
       <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
       <button className="pri big">Enter the auction</button>
@@ -80,7 +79,7 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>🏐 SYMBIOSIS VOLLEYBALL LEAGUE 26-27</h1>
+        <h1>🏐 SYMBIOSIS VOLLEYBALL LEAGUE</h1>
         <span className="chip">{admin ? '🎙️ Admin' : `${me.name} · Purse ${inr(me.purse)}`}</span>
         <button onClick={logout}>Logout</button>
       </header>

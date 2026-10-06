@@ -1,6 +1,6 @@
-# 🏐 Symbiosis Volleyball League 26-27 — Player Auction
+# 🏐 Symbiosis Volleyball League
 
-A live player-auction web app for the Symbiosis Volleyball League 26-27. The admin runs the auction from one screen; all 8 team captains watch the same live view on their own devices and see purses, bids and squads update instantly.
+A live player-auction web app. The admin runs the auction from one screen; all 8 team captains watch the same live view on their own devices and see purses, bids and squads update instantly.
 
 **Stack:** Python (FastAPI) backend · React (Vite) frontend · live updates over Server-Sent Events · state saved to a local JSON file (no database needed).
 
