@@ -62,3 +62,17 @@ table { width:100%; border-collapse:collapse } td,th { text-align:left; padding:
 @keyframes bump { 0% { transform:scale(1.25) } 100% { transform:scale(1) } }
 @keyframes fade { from { opacity:0 } }
 #credit { text-align:center; padding:22px 12px 30px; color:var(--mut); font-size:13px; letter-spacing:.5px; display:block !important; visibility:visible !important; opacity:1 !important }
+
+html,body { overflow-x:hidden; max-width:100% } img,table { max-width:100% } .card { min-width:0; overflow-wrap:anywhere }
+.card table { display:block; overflow-x:auto }
+.menu { display:none; margin:10px 22px 0 }
+.toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:60; padding:12px 20px; border-radius:12px; font-weight:700; max-width:90vw; box-shadow:0 10px 30px rgba(0,0,0,.5); animation:pop .25s; cursor:pointer }
+.toast.good { background:var(--ok); color:#04200f } .toast.badt { background:var(--bad); color:#2a0505 }
+@media (max-width:640px) {
+  header { padding:10px 14px } header h1 { font-size:14px; flex-basis:100% }
+  main { padding:0 12px 40px } .menu { display:inline-block; margin:10px 14px 0 }
+  nav { display:none; flex-direction:column; padding:8px 14px } nav.open { display:flex } nav button { text-align:left }
+  .stat { min-width:calc(50% - 8px) } .stage { padding:20px 10px; border-radius:18px } .avatar.xl { width:96px; height:96px; font-size:36px }
+  .bidgrid { grid-template-columns:repeat(2,1fr) } .big { font-size:17px; padding:12px 18px } .grid { grid-template-columns:1fr !important }
+  .login { margin:6vh 14px; padding:20px }
+}

@@ -1,7 +1,7 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
 import asyncio, csv, io, json, os, re, secrets, time
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 FILE = os.path.join(os.path.dirname(__file__), "state.json")
@@ -258,6 +258,15 @@ SEED = os.path.join(os.path.dirname(__file__), "players.csv")  # drop the sheet'
 if not S["players"] and os.path.exists(SEED):
     import_csv(open(SEED, encoding="utf-8-sig").read())
     save()
+
+@app.exception_handler(404)
+def not_found(req, exc):
+    if req.url.path.startswith("/api"):
+        return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, 404)
+    return HTMLResponse("<body style='font-family:system-ui;background:#070b17;color:#eef2fb;text-align:center;padding:18vh 20px'>"
+                        "<div style='font-size:70px'>&#127952;</div><h1>404 &mdash; Out of bounds</h1><p>That page doesn't exist.</p>"
+                        "<a href='/' style='color:#ffb703'>Back to the auction</a></body>", 404)
+
 
 DIST = os.path.join(os.path.dirname(__file__), "web", "dist")
 if os.path.isdir(DIST):

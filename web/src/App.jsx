@@ -8,6 +8,9 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
+const OK = { bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+  assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
+  delPlayer: 'Player deleted', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 const COLORS = ['#e63946', '#f77f00', '#2a9d8f', '#8e44ad', '#1d7ee0', '#e84393', '#6ab04c', '#c9a227']
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 const hue = n => `hsl(${[...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 55% 42%)`
@@ -46,7 +49,7 @@ function Confetti({ color }) {
 }
 
 export default function App() {
-  const [auth, setAuth] = useState(load), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null)
+  const [auth, setAuth] = useState(load), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false)
   const lastLog = useRef(null)
   const logout = () => { delete localStorage.svl; setAuth(null); setS(null) }
 
@@ -63,13 +66,15 @@ export default function App() {
     return () => es.close()
   }, [auth])
 
+  useEffect(() => { document.title = (auth ? tab[0].toUpperCase() + tab.slice(1) + ' · ' : 'Login · ') + 'Symbiosis Volleyball League' }, [tab, auth])
+  useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t) } }, [toast])
   useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t) } }, [flash])
 
   if (!auth) return <Login onLogin={setAuth} />
   if (!s) return <p style={{ padding: 20 }}>Connecting…</p>
 
   const admin = auth.role === 'admin'
-  const act = async b => { try { await post('/api/act', { token: auth.token, ...b }) } catch (x) { alert(x.message) } }
+  const act = async b => { try { await post('/api/act', { token: auth.token, ...b }); if (OK[b.type]) setToast({ ok: true, m: OK[b.type] }) } catch (x) { setToast({ ok: false, m: x.message }) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
   const P = { s, act, admin, me, col }
@@ -83,13 +88,15 @@ export default function App() {
         <span className="chip">{admin ? '🎙️ Admin' : `${me.name} · Purse ${inr(me.purse)}`}</span>
         <button onClick={logout}>Logout</button>
       </header>
-      <nav>{tabs.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{t[0].toUpperCase() + t.slice(1)}</button>)}</nav>
+      <button className="menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>☰ {tab[0].toUpperCase() + tab.slice(1)}</button>
+      <nav className={menu ? 'open' : ''}>{tabs.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMenu(false) }}>{t[0].toUpperCase() + t.slice(1)}</button>)}</nav>
       <main>
         {tab === 'auction' && <Auction {...P} />}
         {tab === 'players' && <Players {...P} />}
         {tab === 'teams' && <Teams {...P} />}
         {tab === 'admin' && <Admin {...P} />}
       </main>
+      {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}>{toast.ok ? '✓ ' : '⚠ '}{toast.m}</div>}
       {flash && (
         <div className={'overlay' + (sold ? '' : ' un')} onClick={() => setFlash(null)}>
           {sold && <Confetti color={col(s.teams.find(t => t.name === sold[2])?.id)} />}
@@ -169,7 +176,7 @@ function Auction({ s, act, admin, me, col }) {
         ))}
       </div>
       <h3>📜 Live log</h3>
-      <div className="card log">{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> — {fmtLog(l.m)}</div>)}</div>
+      <div className="card log">{!s.log.length && <span className="mut">Nothing yet — activity will appear here as the auction runs.</span>}{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> — {fmtLog(l.m)}</div>)}</div>
     </>
   )
 }
@@ -217,6 +224,7 @@ function Players({ s, admin, act, col }) {
         {['all', 'pool', 'sold', 'unsold'].map(x => <button key={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{x}</button>)}
         <span className="mut">{list.length} players</span>
       </div>
+      {s.players.length > 0 && !list.length && <div className="card mut">No players match your search or filter.</div>}
       {!s.players.length && <div className="card">No players yet. Admin → import the CSV, or put <code>players.csv</code> in the project folder and restart with a fresh state.</div>}
       <div className="grid">
         {list.map(p => {
@@ -258,6 +266,7 @@ function Teams({ s, admin, act, col }) {
               <div className="stat"><b style={{ fontSize: 18 }}>{inr(spent)}</b><span>Spent</span></div>
               <div className="stat"><b style={{ fontSize: 18 }}>{ps.length}</b><span>Players</span></div>
             </div>
+            {!ps.length && <p className="mut">No players bought yet.</p>}
             <table><tbody>
               <tr><td>👑 {t.captain}</td><td className="mut">Captain</td><td /></tr>
               {ps.map(p => (
