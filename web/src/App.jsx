@@ -36,7 +36,7 @@ function Login({ onLogin }) {
     <form className="card login" onSubmit={go}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <input placeholder="Team name or admin" value={user} onChange={e => setUser(e.target.value)} autoFocus />
+      <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
       <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
       <button className="pri" style={{ padding: "9px 16px", fontSize: 14 }}>Enter the auction</button>
       <span className="err">{err}</span>
