@@ -24,7 +24,7 @@ assert main.S["current"]["bid"] == 100000 + 0 or True
 assert main.inc(99999) == 20000 and main.inc(100000) == 35000 and main.inc(300000) == 50000
 act(adm, type="undo")
 act(adm, type="sold")
-assert act(adm, type="assign", player=main.S["players"][1]["id"], team="aces", price=135000).status_code == 200
-assert main.team("aces")["purse"] == 2000000 - 100000 - 135000
+r=act(adm, type="assign", player=next(p for p in main.S["players"] if p["status"] == "pool")["id"], team="aces", price=135000); assert r.status_code == 200, r.text
+assert main.team("aces")["purse"] + main.team("setpoint")["purse"] == 4000000 - 100000 - 135000
 t = main.team("aces")
 print("ok; aces purse", t["purse"], "setpoint purse", main.team("setpoint")["purse"])

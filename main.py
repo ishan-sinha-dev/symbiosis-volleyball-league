@@ -245,7 +245,10 @@ async def events(token: str):
 @app.post("/api/act")
 def do(b: dict):
     a = who(b.get("token"))
-    act(a["role"], a.get("id"), b)
+    try:
+        act(a["role"], a.get("id"), b)
+    except (ValueError, TypeError, KeyError):
+        fail("Invalid input")
     save()
     push()
     return {}

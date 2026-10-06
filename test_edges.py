@@ -1,0 +1,120 @@
+"""Edge-case tests: python test_edges.py (isolated temp state, no server needed)"""
+import os, tempfile, json
+import main
+main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")
+main.S = main.fresh()
+from fastapi.testclient import TestClient
+
+c = TestClient(main.app, raise_server_exceptions=False)
+S = lambda: main.S
+tok = lambda u, p: c.post("/api/login", json={"user": u, "pass": p}).json()["token"]
+adm, cap = tok("admin", "admin123"), tok("setpoint", "karmanya")
+fails = []
+def A(**k): return c.post("/api/act", json={"token": adm, **k})
+def ok(label, cond):
+    print(("PASS " if cond else "FAIL ") + label)
+    if not cond: fails.append(label)
+def code(r, n): return r.status_code == n
+def bid(t): return A(type="bid", team=t)
+purse = lambda t: main.team(t)["purse"]
+
+CSV = 'Timestamp,Full Name,Email,Phone,Position,Notes\n1,"Mehta, Rohan",a@b.c,1,Setter,"line1\nline2"\n,,,,,\n2,Priya,p@b.c,2,Libero,\n3,Aman,x@y.z,3,Spiker,ok\n4,Neha,n@y.z,4,Blocker,ok\n5,Kabir,k@y.z,5,Spiker,ok\n'
+ok("import", code(A(type="import", csv=CSV), 200) and len(S()["players"]) == 5)
+p0 = S()["players"][0]
+ok("quoted comma name + multiline note, email/phone hidden", p0["name"] == "Mehta, Rohan" and p0["info"] == {"Position": "Setter", "Notes": "line1\nline2"})
+ok("blank row skipped / empty cell omitted", "Notes" not in S()["players"][1]["info"])
+ok("import empty csv is harmless", code(A(type="import", csv=""), 200) and len(S()["players"]) == 5)
+ok("csv without a name column uses first column", (A(type="import", csv="Who,Pos\nZed,Libero\n"), S()["players"][-1]["name"] == "Zed")[1])
+A(type="delPlayer", player=S()["players"][-1]["id"])
+
+# permissions
+for t in ["bid", "start", "sold", "unsold", "undo", "assign", "resetAll", "settings", "import", "team", "release", "withdraw", "repool", "addPlayer", "delPlayer"]:
+    ok(f"captain blocked: {t}", code(c.post("/api/act", json={"token": cap, "type": t}), 400))
+ok("no token", code(c.post("/api/act", json={"type": "start"}), 401))
+ok("login wrong password", code(c.post("/api/login", json={"user": "setpoint", "pass": "x"}), 401))
+ok("login case/space tolerant", code(c.post("/api/login", json={"user": " Black Huskers ".strip(), "pass": "jesline"}), 200))
+ok("login empty", code(c.post("/api/login", json={}), 401))
+ok("events bad token", code(c.get("/api/events?token=zzz"), 401))
+
+# empty-state actions
+for t in ["sold", "unsold", "undo"]: ok(f"{t} with nobody on block -> 400", code(A(type=t), 400))
+ok("bid with nobody on block", code(bid("aces"), 400))
+ok("unknown action", code(A(type="nope"), 400))
+
+# bidding + increments
+ok("start random", code(A(type="start"), 200))
+ok("second start refused", code(A(type="start"), 400))
+ok("sold without bid refused", code(A(type="sold"), 400))
+ok("bid missing/unknown team", code(A(type="bid"), 400) and code(bid("nobody"), 400))
+got, t = [], "aces"
+for i in range(13):
+    ok_ = bid(t).status_code == 200; got.append(S()["current"]["bid"]); t = "setpoint" if t == "aces" else "aces"
+ok("increments 20k..100k, +35k to 3L, +50k after", got == [20000, 40000, 60000, 80000, 100000, 135000, 170000, 205000, 240000, 275000, 310000, 360000, 410000])
+ok("same team twice refused", code(bid("setpoint" if t == "aces" else "aces"), 400))
+for _ in range(13): A(type="undo")
+ok("undo all the way back to no bids", S()["current"]["team"] is None and S()["current"]["bid"] == 0 and code(A(type="undo"), 400))
+
+# purse limits
+A(type="team", id="aces", purse=30000)
+ok("bid within purse", code(bid("aces"), 200))
+bid("setpoint")
+ok("bid above purse refused", code(bid("aces"), 400) and S()["current"]["team"] == "setpoint")
+ok("purse unchanged by refused bid", purse("aces") == 30000)
+A(type="undo"); A(type="undo")
+ok("tie to exact purse allowed (20k<=30k, then 40k>30k)", code(bid("aces"), 200) and code(bid("setpoint"), 200) and code(bid("aces"), 400))
+
+# sold, refund, release
+ok("sold", code(A(type="sold"), 200) and S()["current"] is None)
+sp = main.player(S()["log"] and next(p["id"] for p in S()["players"] if p["status"] == "sold"))
+ok("winner pays, sold player recorded", sp["team"] == "setpoint" and purse("setpoint") == 2000000 - sp["price"])
+price = sp["price"]
+ok("release refunds and returns to pool", code(A(type="release", player=sp["id"]), 200) and purse("setpoint") == 2000000 and sp["status"] == "pool")
+ok("release of non-sold refused", code(A(type="release", player=sp["id"]), 400))
+
+# unsold flow + direct assign
+A(type="start", player=sp["id"])
+ok("delete on-block player refused", (A(type="delPlayer", player=sp["id"]), main.player(sp["id"]) is not None)[1])
+ok("unsold", code(A(type="unsold"), 200) and sp["status"] == "unsold")
+ok("assign unsold to team", code(A(type="assign", player=sp["id"], team="volleyrogers", price=75000), 200) and purse("volleyrogers") == 1925000 and sp["status"] == "sold")
+ok("assign already-sold refused", code(A(type="assign", player=sp["id"], team="aces", price=1), 400))
+q = next(p for p in S()["players"] if p["status"] == "pool")
+ok("assign above purse refused", code(A(type="assign", player=q["id"], team="aces", price=999999), 400))
+ok("assign negative price refused", code(A(type="assign", player=q["id"], team="aces", price=-5), 400))
+ok("assign unknown team refused", code(A(type="assign", player=q["id"], team="zzz", price=1), 400))
+A(type="start", player=q["id"])
+ok("assign on-block player clears the block", code(A(type="assign", player=q["id"], team="aces", price=10000), 200) and S()["current"] is None)
+ok("assign with free amount (not a bid step)", q["price"] == 10000 and purse("aces") == 30000 - 10000)
+ok("delete sold player refused", (A(type="delPlayer", player=q["id"]), main.player(q["id"]) is not None)[1])
+
+# squad limit
+A(type="settings", maxSquad=1)
+r = next(p for p in S()["players"] if p["status"] == "pool")
+ok("assign blocked by squad limit", code(A(type="assign", player=r["id"], team="aces", price=1), 400))
+A(type="start", player=r["id"])
+ok("bid blocked by squad limit", code(bid("aces"), 400))
+A(type="withdraw"); A(type="settings", maxSquad=0)
+
+# repool / pool exhaustion
+for p in S()["players"]:
+    if p["status"] == "pool": p["status"] = "unsold"
+ok("start with empty pool refused", code(A(type="start"), 400))
+A(type="repool")
+ok("repool returns unsold to pool", all(p["status"] != "unsold" for p in S()["players"]))
+
+# bad numbers should be a clean 4xx, never a 500
+ok("bad purse value -> 4xx", 400 <= A(type="team", id="aces", purse="abc").status_code < 500)
+ok("bad assign price -> 4xx", 400 <= A(type="assign", player=r["id"], team="aces", price="abc").status_code < 500)
+ok("bad base price -> 4xx", 400 <= A(type="settings", base="abc").status_code < 500)
+ok("unknown team edit -> 4xx", 400 <= A(type="team", id="zzz").status_code < 500)
+ok("start unknown player -> 4xx", 400 <= A(type="start", player="zzz").status_code < 500)
+ok("addPlayer without name refused", code(A(type="addPlayer"), 400))
+
+# settings + persistence
+A(type="settings", base=30000, tiers=[[50000, 10000], [None, 25000]])
+A(type="start", player=r["id"]); bid("volleyrogers"); bid("setpoint")
+ok("custom base and tiers apply", S()["current"]["bid"] == 40000 and main.inc(50000) == 25000)
+A(type="withdraw")
+ok("state file persisted and reloads", json.load(open(main.FILE))["settings"]["base"] == 30000)
+A(type="resetAll")
+ok("resetAll restores purses/players", all(t["purse"] == 2000000 for t in S()["teams"]) and all(p["status"] == "pool" for p in S()["players"]) and S()["log"] == [])
+print("\n%d FAILED: %s" % (len(fails), fails) if fails else "\nALL PASSED")

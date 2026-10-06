@@ -32,7 +32,7 @@ function Login({ onLogin }) {
     <form className="card login" onSubmit={go}>
       <div style={{ fontSize: 60 }}>🏐</div>
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <b style={{ color: 'var(--acc)', letterSpacing: 4 }}>PLAYER AUCTION 26-27</b>
+      <b style={{ color: 'var(--acc)', letterSpacing: 4 }}>PLAYER AUCTION</b>
       <input placeholder="Team name or admin" value={user} onChange={e => setUser(e.target.value)} autoFocus />
       <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
       <button className="pri big">Enter the auction</button>
@@ -162,7 +162,10 @@ function Auction({ s, act, admin, me, col }) {
             <b>{t.name}</b> <span className="mut">· {t.captain}</span>
             <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--acc)' }}>{inr(t.purse)}</div>
             <div className="bar" style={{ '--c': col(t.id) }}><i style={{ width: (t.purse / Math.max(maxP, 2000000)) * 100 + '%' }} /></div>
-            <span className="mut">{t.squad} players bought</span>
+            <div className="mut">{t.squad} {t.squad === 1 ? 'player' : 'players'} bought · spent {inr(s.players.filter(p => p.team === t.id).reduce((a, p) => a + p.price, 0))}</div>
+            <table style={{ marginTop: 8 }}><tbody>
+              {s.players.filter(p => p.team === t.id).map(p => <tr key={p.id}><td>🏐 {p.name}</td><td style={{ textAlign: 'right', color: 'var(--acc)' }}>{inr(p.price)}</td></tr>)}
+            </tbody></table>
           </div>
         ))}
       </div>
