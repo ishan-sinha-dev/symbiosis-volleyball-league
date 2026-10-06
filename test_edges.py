@@ -109,6 +109,13 @@ ok("unknown team edit -> 4xx", 400 <= A(type="team", id="zzz").status_code < 500
 ok("start unknown player -> 4xx", 400 <= A(type="start", player="zzz").status_code < 500)
 ok("addPlayer without name refused", code(A(type="addPlayer"), 400))
 
+# team logos
+ok("admin sets team logo", code(A(type="team", id="aces", logo="data:image/webp;base64,AAAA"), 200) and main.team("aces")["logo"].startswith("data:image/"))
+ok("non-image logo refused", code(A(type="team", id="aces", logo="http://evil/x.js"), 400))
+ok("huge logo refused", code(A(type="team", id="aces", logo="data:image/png;base64," + "A" * 500000), 400))
+ok("captain cannot set logo", code(c.post("/api/act", json={"token": cap, "type": "team", "id": "setpoint", "logo": "data:image/png;base64,AA"}), 400))
+ok("logo removable", code(A(type="team", id="aces", logo=""), 200) and main.team("aces")["logo"] == "")
+
 # settings + persistence
 A(type="settings", base=30000, tiers=[[50000, 10000], [None, 25000]])
 A(type="start", player=r["id"]); bid("volleyrogers"); bid("setpoint")

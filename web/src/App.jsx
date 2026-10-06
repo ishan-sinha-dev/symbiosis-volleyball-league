@@ -23,7 +23,18 @@ async function post(url, body) {
 }
 
 const Logo = ({ size = 40 }) => <img className="logo" src="/logo.webp" alt="Symbiosis Volleyball League" width={size} height={size} style={{ width: size, height: size }} />
-const Avatar = ({ name, cls = '' }) => <div className={'avatar ' + cls} style={{ '--c': hue(name) }}>{initials(name)}</div>
+const TeamMark = ({ t, size = 40 }) => t.logo
+  ? <img className="logo" src={t.logo} alt="" width={size} height={size} style={{ width: size, height: size }} />
+  : <Avatar name={t.name} cls="sm" size={size} />
+// shrink an uploaded image to <=220px and return a webp data URL
+const shrink = file => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(file)
+  img.onload = () => { const k = Math.min(1, 220 / Math.max(img.width, img.height)), c = document.createElement('canvas')
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height)
+    URL.revokeObjectURL(url); ok(c.toDataURL('image/webp', 0.85)) }
+  img.onerror = () => no(new Error('Could not read that image')); img.src = url
+})
+const Avatar = ({ name, cls = '', size }) => <div className={'avatar ' + cls} style={{ '--c': hue(name), ...(size && { width: size, height: size, fontSize: size * 0.4, display: 'inline-grid', verticalAlign: 'middle' }) }}>{initials(name)}</div>
 
 function Login({ onLogin }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState('')
@@ -86,7 +97,7 @@ export default function App() {
     <>
       <header>
         <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1>
-        <span className="chip">{admin ? '🎙️ Admin' : `${me.name} · Purse ${inr(me.purse)}`}</span>
+        <span className="chip">{admin ? '🎙️ Admin' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
         <button onClick={logout}>Logout</button>
       </header>
       <button className="menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>☰ {tab[0].toUpperCase() + tab.slice(1)}</button>
@@ -102,7 +113,7 @@ export default function App() {
         <div className={'overlay' + (sold ? '' : ' un')} onClick={() => setFlash(null)}>
           {sold && <Confetti color={col(s.teams.find(t => t.name === sold[2])?.id)} />}
           <div className="box">
-            {sold ? <><h1>SOLD!</h1><p><b>{sold[1]}</b></p><p>to <b style={{ color: 'var(--acc)' }}>{sold[2]}</b></p><p style={{ fontSize: 60, fontWeight: 900 }}>{fmtLog(sold[3])}</p></>
+            {sold ? <><h1>SOLD!</h1><p><b>{sold[1]}</b></p><p>to {s.teams.find(t => t.name === sold[2]) && <TeamMark t={s.teams.find(t => t.name === sold[2])} size={64} />}</p><p><b style={{ color: 'var(--acc)' }}>{sold[2]}</b></p><p style={{ fontSize: 60, fontWeight: 900 }}>{fmtLog(sold[3])}</p></>
               : <><h1>UNSOLD</h1><p>{flash.replace('UNSOLD: ', '')}</p></>}
           </div>
         </div>
@@ -138,7 +149,7 @@ function Auction({ s, act, admin, me, col }) {
             <h2>{p.name}</h2>
             <div className="tags">{Object.entries(p.info).map(([k, v]) => <span className="pill" key={k}><b>{k}:</b> {v}</span>)}</div>
             <div className="price" key={cur.bid}>{inr(cur.team ? cur.bid : s.settings.base)}</div>
-            {lead ? <div className="leader" style={{ '--c': col(lead.id) }}>🔥 {lead.name}</div>
+            {lead ? <div className="leader" style={{ '--c': col(lead.id) }}>🔥 <TeamMark t={lead} size={30} /> {lead.name}</div>
               : <div className="mut" style={{ margin: '10px 0 16px' }}>Base price · no bids yet</div>}
             <div className="mut" style={{ marginBottom: 14 }}>Next bid {inr(cur.next)}</div>
             {admin && (
@@ -146,7 +157,7 @@ function Auction({ s, act, admin, me, col }) {
                 <div className="bidgrid">
                   {s.teams.map(t => (
                     <button key={t.id} style={{ '--c': col(t.id) }} disabled={cur.team === t.id || cur.next > t.purse} onClick={() => act({ type: 'bid', team: t.id })}>
-                      <b>{t.name}</b><br /><small className="mut">{inr(t.purse)} left</small></button>
+                      <TeamMark t={t} size={26} /> <b>{t.name}</b><br /><small className="mut">{inr(t.purse)} left</small></button>
                   ))}
                 </div>
                 <div className="row" style={{ justifyContent: 'center' }}>
@@ -166,7 +177,7 @@ function Auction({ s, act, admin, me, col }) {
       <div className="grid">
         {s.teams.map(t => (
           <div key={t.id} className={'card tc' + (me && t.id === me.id ? ' me' : '')} style={{ '--c': col(t.id) }}>
-            <b>{t.name}</b> <span className="mut">· {t.captain}</span>
+            <TeamMark t={t} size={30} /> <b>{t.name}</b> <span className="mut">· {t.captain}</span>
             <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--acc)' }}>{inr(t.purse)}</div>
             <div className="bar" style={{ '--c': col(t.id) }}><i style={{ width: (t.purse / Math.max(maxP, 2000000)) * 100 + '%' }} /></div>
             <div className="mut">{t.squad} {t.squad === 1 ? 'player' : 'players'} bought · spent {inr(s.players.filter(p => p.team === t.id).reduce((a, p) => a + p.price, 0))}</div>
@@ -261,7 +272,7 @@ function Teams({ s, admin, act, col }) {
         const spent = ps.reduce((a, p) => a + p.price, 0)
         return (
           <div key={t.id} className="card tc" style={{ '--c': col(t.id) }}>
-            <div className="pcard"><Avatar name={t.name} cls="sm" /><div><div className="nm" style={{ fontSize: 18 }}>{t.name}</div><div className="sub">Captain: {t.captain}</div></div></div>
+            <div className="pcard"><TeamMark t={t} size={48} /><div><div className="nm" style={{ fontSize: 18 }}>{t.name}</div><div className="sub">Captain: {t.captain}</div></div></div>
             <div className="stats" style={{ margin: '12px 0' }}>
               <div className="stat"><b style={{ fontSize: 18 }}>{inr(t.purse)}</b><span>Left</span></div>
               <div className="stat"><b style={{ fontSize: 18 }}>{inr(spent)}</b><span>Spent</span></div>
@@ -315,9 +326,12 @@ function Admin({ s, act }) {
         <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
       </div>
       <h3>👥 Teams, purses &amp; logins</h3>
-      <div className="card"><table><thead><tr><th>Team</th><th>Captain</th><th>Login id</th><th>Password</th><th>Purse</th></tr></thead><tbody>
+      <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Login id</th><th>Password</th><th>Purse</th></tr></thead><tbody>
         {s.teams.map(t => (
           <tr key={t.id}>
+            <td className="row"><TeamMark t={t} size={36} />
+              <label className="btnlike">Upload<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { alert(x.message) } } }} /></label>
+              {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>✕</button>}</td>
             <td>{t.name} <button onClick={() => edit(t, 'name')}>✎</button></td>
             <td>{t.captain} <button onClick={() => edit(t, 'captain')}>✎</button></td>
             <td><code>{t.id}</code></td>

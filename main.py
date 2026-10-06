@@ -60,6 +60,7 @@ def view(admin):
     teams = []
     for t in S["teams"]:
         d = {k: t[k] for k in ("id", "name", "captain", "purse")}
+        d["logo"] = t.get("logo", "")
         d["squad"] = squad(t)
         if admin:
             d["pass"] = t["pass"]
@@ -177,6 +178,11 @@ def act(role, me, b):
                 tm[k] = b[k]
         if b.get("purse") is not None:
             tm["purse"] = int(b["purse"])
+        if "logo" in b:  # data URL from the admin's upload (resized in the browser); "" removes it
+            lg = b["logo"] or ""
+            if lg and not (lg.startswith("data:image/") and len(lg) < 400_000):
+                fail("Logo must be a small image")
+            tm["logo"] = lg
     elif t == "settings":
         s = S["settings"]
         if b.get("base"):
