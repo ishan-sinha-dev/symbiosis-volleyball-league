@@ -5,6 +5,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 
 FILE = os.path.join(os.path.dirname(__file__), "state.json")
+SB_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")  # set SUPABASE_URL + SUPABASE_SERVICE_KEY to keep the auction in Supabase instead of state.json
+SB_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 TEAMS = [("Black Huskers", "Jesline Pinto"), ("SETPOINT", "Karmanya Singh"), ("Sets on the Beach", "Harshit Gajjar"),
          ("Spike Syndicates", "Sanika Tambe"), ("Symbi Spikers", "Sai Tawade"), ("V Pookie", "Naveen Ladha"),
          ("Volley Rogers", "Vishakha"), ("Aces", "Ishan Sinha")]
@@ -14,17 +16,39 @@ HIDDEN = re.compile(r"email|phone|mobile|contact|timestamp|whatsapp|consent", re
 
 
 def fresh():
-    return {"admin": "admin123", "tokens": {}, "players": [], "current": None, "log": [],
+    return {"admin": os.environ.get("ADMIN_PASSWORD", "admin123"), "tokens": {}, "players": [], "current": None, "log": [],
             # tiers: [bid below this, increment]; None = no limit
             "settings": {"base": 20000, "maxSquad": 0, "tiers": [[100000, 20000], [300000, 35000], [None, 50000]]},
             "teams": [{"id": slug(n), "name": n, "captain": c, "purse": PURSE} for n, c in TEAMS]}
 
 
-S = json.load(open(FILE)) if os.path.exists(FILE) else fresh()
+def _sb(method, query="", body=None, prefer=None):
+    import urllib.request
+    req = urllib.request.Request(f"{SB_URL}/rest/v1/auction_state{query}", method=method, data=body and json.dumps(body).encode(),
+                                 headers={"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", **({"Prefer": prefer} if prefer else {})})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        raw = r.read()
+    return json.loads(raw) if raw else None
+
+
+def load():
+    if SB_URL:  # a failure here must stop startup: starting from a blank state would overwrite the real auction on the next save
+        rows = _sb("GET", "?id=eq.1&select=data")
+        return rows[0]["data"] if rows else None
+    return json.load(open(FILE)) if os.path.exists(FILE) else None
 
 
 def save():
-    json.dump(S, open(FILE, "w"))
+    if SB_URL:
+        try:
+            _sb("POST", "?on_conflict=id", [{"id": 1, "data": S}], prefer="resolution=merge-duplicates")
+        except Exception as e:  # keep the live auction running from memory; the next action retries the save
+            print("Supabase save failed:", e)
+    else:
+        json.dump(S, open(FILE, "w"))
+
+
+S = load() or fresh()
 
 
 def inc(b):

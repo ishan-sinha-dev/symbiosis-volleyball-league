@@ -59,6 +59,14 @@ web/src/style.css
 
 State lives in `state.json`; delete it to start a completely fresh auction.
 
+## Deploy (Render + Supabase, free)
+
+1. **Supabase:** create a project, open SQL Editor, run `supabase.sql`. Copy the project URL and the **service_role** secret key (Project Settings -> API). Keep the secret key private; never commit it.
+2. **Render:** New -> Blueprint (or Web Service) from this GitHub repo. It uses `render.yaml` (`pip install -r requirements.txt`, then `uvicorn`). Set the environment variables `SUPABASE_URL`, `SUPABASE_SERVICE_KEY` and `ADMIN_PASSWORD` (the admin password; do not leave the default).
+3. The built frontend (`web/dist`) is committed, so Render needs no Node build. After changing the frontend, run `npm run build` in `web` and commit `web/dist`.
+
+With `SUPABASE_URL` set, the auction state is saved in Supabase and survives restarts; without it the app uses the local `state.json`. Render's free service sleeps after ~15 minutes idle (first load can take about a minute), so open it a few minutes before the auction.
+
 ## Credits & license
 
 Designed and built by **Ishan Sinha** (Batch 23-27) for the Symbiosis Volleyball League.
