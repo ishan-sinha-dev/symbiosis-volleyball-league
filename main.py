@@ -1,7 +1,7 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
 import asyncio, csv, io, json, os, re, secrets, time
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 FILE = os.path.join(os.path.dirname(__file__), "state.json")
@@ -258,6 +258,11 @@ SEED = os.path.join(os.path.dirname(__file__), "players.csv")  # drop the sheet'
 if not S["players"] and os.path.exists(SEED):
     import_csv(open(SEED, encoding="utf-8-sig").read())
     save()
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():  # browsers ask for this path by default, whatever the <link rel=icon> says
+    return FileResponse(os.path.join(os.path.dirname(__file__), "web", "dist", "logo.webp"), media_type="image/webp")
+
 
 @app.exception_handler(404)
 def not_found(req, exc):
