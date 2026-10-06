@@ -26,8 +26,12 @@ def _sb(method, query="", body=None, prefer=None):
     import urllib.request
     req = urllib.request.Request(f"{SB_URL}/rest/v1/auction_state{query}", method=method, data=body and json.dumps(body).encode(),
                                  headers={"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", **({"Prefer": prefer} if prefer else {})})
-    with urllib.request.urlopen(req, timeout=15) as r:
-        raw = r.read()
+    import urllib.error
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            raw = r.read()
+    except urllib.error.HTTPError as e:  # show Supabase's own explanation (missing table, wrong key, ...)
+        raise RuntimeError(f"Supabase HTTP {e.code} for {req.full_url}: {e.read().decode(errors='replace')[:300]}") from None
     return json.loads(raw) if raw else None
 
 
