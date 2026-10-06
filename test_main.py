@@ -6,11 +6,11 @@ main.S = main.fresh()
 from fastapi.testclient import TestClient
 
 c = TestClient(main.app)
-tok = lambda u, p: c.post("/api/login", json={"user": u, "pass": p}).json()["token"]
-adm, aces = tok("admin", "admin123"), tok("Aces", "ishan")
+adm = c.post("/api/login", json={"user": "admin", "pass": "admin123"}).json()["token"]
+aces = c.post("/api/enter", json={"team": "aces"}).json()["token"]
 act = lambda t, **k: c.post("/api/act", json={"token": t, **k})
 
-assert c.post("/api/login", json={"user": "aces", "pass": "x"}).status_code == 401
+assert c.post("/api/login", json={"user": "aces", "pass": "x"}).status_code == 401  # teams do not use the admin login
 assert act(adm, type="import", csv="Timestamp,Full Name,Email,Position\n1,Ravi,r@x.com,Setter\n2,Anu,a@x.com,Libero").status_code == 200
 assert [p["info"] for p in main.S["players"]] == [{"Position": "Setter"}, {"Position": "Libero"}]
 act(adm, type="start")

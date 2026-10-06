@@ -7,8 +7,8 @@ from fastapi.testclient import TestClient
 
 c = TestClient(main.app, raise_server_exceptions=False)
 S = lambda: main.S
-tok = lambda u, p: c.post("/api/login", json={"user": u, "pass": p}).json()["token"]
-adm, cap = tok("admin", "admin123"), tok("setpoint", "karmanya")
+adm = c.post("/api/login", json={"user": "admin", "pass": "admin123"}).json()["token"]
+cap = c.post("/api/enter", json={"team": "setpoint"}).json()["token"]
 fails = []
 def A(**k): return c.post("/api/act", json={"token": adm, **k})
 def ok(label, cond):
@@ -31,9 +31,13 @@ A(type="delPlayer", player=S()["players"][-1]["id"])
 for t in ["bid", "start", "sold", "unsold", "undo", "assign", "resetAll", "settings", "import", "team", "release", "withdraw", "repool", "addPlayer", "delPlayer"]:
     ok(f"captain blocked: {t}", code(c.post("/api/act", json={"token": cap, "type": t}), 400))
 ok("no token", code(c.post("/api/act", json={"type": "start"}), 401))
-ok("login wrong password", code(c.post("/api/login", json={"user": "setpoint", "pass": "x"}), 401))
-ok("login case/space tolerant", code(c.post("/api/login", json={"user": " Black Huskers ".strip(), "pass": "jesline"}), 200))
+ok("admin wrong password", code(c.post("/api/login", json={"user": "admin", "pass": "x"}), 401))
+ok("teams cannot use admin login", code(c.post("/api/login", json={"user": "setpoint", "pass": ""}), 401))
 ok("login empty", code(c.post("/api/login", json={}), 401))
+ok("team enters without password", code(c.post("/api/enter", json={"team": "aces"}), 200))
+ok("unknown team cannot enter", code(c.post("/api/enter", json={"team": "zzz"}), 400) and code(c.post("/api/enter", json={}), 400))
+ok("public team list", len(c.get("/api/teams").json()) == 8)
+ok("team token has no admin rights", code(c.post("/api/act", json={"token": cap, "type": "resetAll"}), 400))
 ok("events bad token", code(c.get("/api/events?token=zzz"), 401))
 
 # empty-state actions

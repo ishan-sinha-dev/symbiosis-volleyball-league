@@ -17,7 +17,7 @@ def fresh():
     return {"admin": "admin123", "tokens": {}, "players": [], "current": None, "log": [],
             # tiers: [bid below this, increment]; None = no limit
             "settings": {"base": 20000, "maxSquad": 0, "tiers": [[100000, 20000], [300000, 35000], [None, 50000]]},
-            "teams": [{"id": slug(n), "name": n, "captain": c, "pass": c.split()[0].lower(), "purse": PURSE} for n, c in TEAMS]}
+            "teams": [{"id": slug(n), "name": n, "captain": c, "purse": PURSE} for n, c in TEAMS]}
 
 
 S = json.load(open(FILE)) if os.path.exists(FILE) else fresh()
@@ -62,8 +62,6 @@ def view(admin):
         d = {k: t[k] for k in ("id", "name", "captain", "purse")}
         d["logo"] = t.get("logo", "")
         d["squad"] = squad(t)
-        if admin:
-            d["pass"] = t["pass"]
         teams.append(d)
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
     return {"settings": S["settings"], "players": S["players"], "log": S["log"][-30:], "teams": teams,
@@ -173,7 +171,7 @@ def act(role, me, b):
             S["players"].remove(p)
     elif t == "team":
         tm = team(b["id"]) or fail("No team")
-        for k in ("name", "captain", "pass"):
+        for k in ("name", "captain"):
             if b.get(k):
                 tm[k] = b[k]
         if b.get("purse") is not None:
@@ -206,19 +204,29 @@ def act(role, me, b):
 app = FastAPI()
 
 
-@app.post("/api/login")
-def login(b: dict):
-    user, pw, a = b.get("user", ""), b.get("pass", ""), None
-    if user == "admin" and pw == S["admin"]:
-        a = {"role": "admin"}
-    elif (tm := team(slug(user))) and tm["pass"] == pw:
-        a = {"role": "team", "id": tm["id"]}
-    if not a:
-        raise HTTPException(401, "Wrong id or password")
+def new_token(a):
     tok = secrets.token_hex(16)
     S["tokens"][tok] = a
     save()
     return {"token": tok, **a}
+
+
+@app.post("/api/login")  # admin only
+def login(b: dict):
+    if b.get("user") == "admin" and b.get("pass") == S["admin"]:
+        return new_token({"role": "admin"})
+    raise HTTPException(401, "Wrong username or password")
+
+
+@app.get("/api/teams")  # public: the login page lists the teams
+def teams():
+    return [{k: t.get(k, "") for k in ("id", "name", "captain", "logo")} for t in S["teams"]]
+
+
+@app.post("/api/enter")  # captains enter their (view-only) team screen without a password
+def enter(b: dict):
+    tm = team(b.get("team")) or fail("Unknown team")
+    return new_token({"role": "team", "id": tm["id"]})
 
 
 def who(tok):

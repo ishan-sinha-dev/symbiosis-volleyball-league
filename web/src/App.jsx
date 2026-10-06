@@ -37,21 +37,30 @@ const shrink = file => new Promise((ok, no) => {
 const Avatar = ({ name, cls = '', size }) => <div className={'avatar ' + cls} style={{ '--c': hue(name), ...(size && { width: size, height: size, fontSize: size * 0.4, display: 'inline-grid', verticalAlign: 'middle' }) }}>{initials(name)}</div>
 
 function Login({ onLogin }) {
-  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState('')
-  const go = async e => {
-    e.preventDefault()
-    try { const a = await post('/api/login', { user, pass }); localStorage.svl = JSON.stringify(a); onLogin(a) }
+  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false)
+  useEffect(() => { fetch('/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
+  const go = async (url, body) => {
+    try { const a = await post(url, body); localStorage.svl = JSON.stringify(a); onLogin(a) }
     catch (x) { setErr(x.message) }
   }
   return (
-    <form className="card login" onSubmit={go}>
+    <div className="card login" style={{ maxWidth: 560 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
-      <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
-      <button className="pri" style={{ padding: "9px 16px", fontSize: 14 }}>Enter the auction</button>
+      <span className="mut">Tap your team to enter</span>
+      <div className="teampick">
+        {teams.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={44} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
+      </div>
+      <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
+      {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
+        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10 }}>
+          <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
+          <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
+          <button className="pri" style={{ padding: '9px 16px', fontSize: 14 }}>Enter the auction</button>
+        </form>
+      )}
       <span className="err">{err}</span>
-    </form>
+    </div>
   )
 }
 
@@ -326,7 +335,7 @@ function Admin({ s, act }) {
         <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
       </div>
       <h3>👥 Teams, purses &amp; logins</h3>
-      <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Login id</th><th>Password</th><th>Purse</th></tr></thead><tbody>
+      <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>
         {s.teams.map(t => (
           <tr key={t.id}>
             <td className="row"><TeamMark t={t} size={36} />
@@ -334,8 +343,6 @@ function Admin({ s, act }) {
               {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>✕</button>}</td>
             <td>{t.name} <button onClick={() => edit(t, 'name')}>✎</button></td>
             <td>{t.captain} <button onClick={() => edit(t, 'captain')}>✎</button></td>
-            <td><code>{t.id}</code></td>
-            <td><code>{t.pass}</code> <button onClick={() => edit(t, 'pass')}>✎</button></td>
             <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')}>✎</button></td>
           </tr>
         ))}

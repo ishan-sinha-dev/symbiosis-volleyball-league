@@ -6,7 +6,7 @@ The official player-auction web app for the **Symbiosis Volleyball League**, des
 
 ## Features
 
-- **Admin + team logins.** One admin account and one login per team (Black Huskers, SETPOINT, Sets on the Beach, Spike Syndicates, Symbi Spikers, V Pookie, Volley Rogers, Aces). Captains are **view-only**; only the admin can bid, sell or edit anything.
+- **Admin login + one-tap team entry.** One password-protected admin account, and a one-tap entry for each team (Black Huskers, SETPOINT, Sets on the Beach, Spike Syndicates, Symbi Spikers, V Pookie, Volley Rogers, Aces). Captains are **view-only**; only the admin can bid, sell or edit anything.
 - **Live auction stage.** The current player appears on every screen with their details, a large animated price and the leading team. Bidding is done in the room and recorded by the admin.
 - **Purses.** Each team starts with ₹20 Lakh (editable). A bid can never exceed a team's remaining purse.
 - **Tiered bid increments.** Starting price ₹20,000. Each bid raises by ₹20,000 below ₹1 Lakh, ₹35,000 from ₹1 Lakh to ₹3 Lakh, and ₹50,000 from ₹3 Lakh onwards. All tiers, the base price and an optional max squad size are editable.
@@ -44,7 +44,7 @@ The first column with "name" in its header becomes the player name. Email, phone
 
 ## Logins
 
-There is one admin login and one login per team. The admin manages the team logins and passwords from the Admin tab.
+The login page lists all 8 teams: a captain taps their team and goes straight to their view-only team screen (no password). The admin signs in with a username and password, and can change the admin password from the Admin tab.
 
 ## Project layout
 
