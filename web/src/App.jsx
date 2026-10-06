@@ -11,6 +11,8 @@ const load = () => { try { return JSON.parse(localStorage.svl) } catch { return 
 const OK = { bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
+let openDialog = () => {}
+const ask = (msg, input) => new Promise(res => openDialog({ msg, input, res }))   // ask('Sure?') -> true/false ; ask('Name', 'x') -> string | null
 const COLORS = ['#e63946', '#f77f00', '#2a9d8f', '#8e44ad', '#1d7ee0', '#e84393', '#6ab04c', '#c9a227']
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 const hue = n => `hsl(${[...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 55% 42%)`
@@ -42,6 +44,25 @@ function PlayerMark({ p, cls }) {
   if (!p.photo || bad) return <Avatar name={p.name} cls={cls} />
   return <img className={'avatar ' + cls} style={{ objectFit: 'cover', background: '#000' }} alt="" loading="lazy" referrerPolicy="no-referrer"
     src={`https://drive.google.com/thumbnail?id=${p.photo}&sz=w400`} onError={() => setBad(true)} />
+}
+
+function Dialog() {
+  const [d, setD] = useState(null), [v, setV] = useState('')
+  useEffect(() => { openDialog = x => { setV(x.input ?? ''); setD(x) }; return () => { openDialog = () => {} } }, [])
+  if (!d) return null
+  const done = r => { d.res(r); setD(null) }
+  return (
+    <div className="overlay" style={{ background: 'rgba(4,7,15,.7)', cursor: 'default' }} onClick={() => done(d.input === undefined ? false : null)}>
+      <form className="card" style={{ maxWidth: 420, width: '90%', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); done(d.input === undefined ? true : v) }}>
+        <b>{d.msg}</b>
+        {d.input !== undefined && <input value={v} onChange={e => setV(e.target.value)} autoFocus />}
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" onClick={() => done(d.input === undefined ? false : null)}>Cancel</button>
+          <button className="pri" autoFocus={d.input === undefined}>OK</button>
+        </div>
+      </form>
+    </div>
+  )
 }
 
 function Login({ onLogin }) {
@@ -125,6 +146,7 @@ export default function App() {
         {tab === 'teams' && <Teams {...P} />}
         {tab === 'admin' && <Admin {...P} />}
       </main>
+      <Dialog />
       {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}>{toast.ok ? '✓ ' : '⚠ '}{toast.m}</div>}
       {flash && (
         <div className={'overlay' + (sold ? '' : ' un')} onClick={() => setFlash(null)}>
@@ -252,7 +274,7 @@ function Players({ s, admin, act, col }) {
         <input placeholder="🔍 Search name, position…" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} />
         {['all', 'pool', 'sold', 'unsold'].map(x => <button key={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{x}</button>)}
         <span className="mut">{list.length} players</span>
-        {admin && s.players.length > 0 && <button className="bad" style={{ marginLeft: 'auto' }} onClick={() => confirm(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`) && act({ type: 'clearPlayers' })}>🗑 Remove all players</button>}
+        {admin && s.players.length > 0 && <button className="bad" style={{ marginLeft: 'auto' }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>🗑 Remove all players</button>}
       </div>
       {s.players.length > 0 && !list.length && <div className="card mut">No players match your search or filter.</div>}
       {!s.players.length && <div className="card">No players yet. Admin → import the CSV, or put <code>players.csv</code> in the project folder and restart with a fresh state.</div>}
@@ -271,7 +293,7 @@ function Players({ s, admin, act, col }) {
               {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
                   {p.status !== 'sold' && <button onClick={() => act({ type: 'start', player: p.id })}>Put on block</button>}
-                  <button className="bad" onClick={() => confirm('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')) && act({ type: 'delPlayer', player: p.id })}>✕ Delete</button>
+                  <button className="bad" onClick={() => ask('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')).then(y => y && act({ type: 'delPlayer', player: p.id }))}>✕ Delete</button>
                 </div>
               )}
             </div>
@@ -301,7 +323,7 @@ function Teams({ s, admin, act, col }) {
               <tr><td>👑 {t.captain}</td><td className="mut">Captain</td><td /></tr>
               {ps.map(p => (
                 <tr key={p.id}><td>{p.name}</td><td>{inr(p.price)}</td>
-                  {admin && <td><button className="bad" onClick={() => confirm(`Release ${p.name}? Price is refunded.`) && act({ type: 'release', player: p.id })}>✕</button></td>}</tr>
+                  {admin && <td><button className="bad" onClick={() => ask(`Release ${p.name}? Price is refunded.`).then(y => y && act({ type: 'release', player: p.id }))}>✕</button></td>}</tr>
               ))}
             </tbody></table>
           </div>
@@ -322,7 +344,7 @@ function Admin({ s, act }) {
       await act({ type: 'import', xlsx: btoa(bin) })
     } else await act({ type: 'import', csv: await f.text() })
   }
-  const edit = (t, k) => { const v = prompt(k, t[k]); if (v !== null && v !== '') act({ type: 'team', id: t.id, [k]: v }) }
+  const edit = async (t, k) => { const v = await ask('New ' + k, String(t[k])); if (v) act({ type: 'team', id: t.id, [k]: v }) }
   return (
     <>
       <h3>📥 Import players (Excel or CSV)</h3>
@@ -359,7 +381,7 @@ function Admin({ s, act }) {
         {s.teams.map(t => (
           <tr key={t.id}>
             <td className="row"><TeamMark t={t} size={36} />
-              <label className="btnlike">Upload<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { alert(x.message) } } }} /></label>
+              <label className="btnlike">Upload<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
               {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>✕</button>}</td>
             <td>{t.name} <button onClick={() => edit(t, 'name')}>✎</button></td>
             <td>{t.captain} <button onClick={() => edit(t, 'captain')}>✎</button></td>
@@ -367,11 +389,11 @@ function Admin({ s, act }) {
           </tr>
         ))}
       </tbody></table>
-        <p>Admin password: <code>{s.admin}</code> <button onClick={() => { const v = prompt('New admin password'); v && act({ type: 'settings', admin: v }) }}>✎</button></p>
+        <p>Admin password: <code>{s.admin}</code> <button onClick={async () => { const v = await ask('New admin password', ''); v && act({ type: 'settings', admin: v }) }}>✎</button></p>
       </div>
       <h3>⚠️ Danger zone</h3>
-      <button className="bad" style={{ marginRight: 10 }} onClick={() => confirm(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`) && act({ type: 'clearPlayers' })}>Remove all players</button>
-      <button className="bad" onClick={() => confirm('Reset ALL sales and purses?') && act({ type: 'resetAll' })}>Reset auction</button>
+      <button className="bad" style={{ marginRight: 10 }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
+      <button className="bad" onClick={() => ask('Reset ALL sales and purses?').then(y => y && act({ type: 'resetAll' }))}>Reset auction</button>
     </>
   )
 }
