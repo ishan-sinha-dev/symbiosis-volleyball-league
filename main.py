@@ -122,12 +122,19 @@ def import_sheet(url):
     return import_xlsx(body, raw=True)
 
 
+DEFAULT_LOGOS = os.path.join(os.path.dirname(__file__), "web", "dist", "teams")
+
+
+def logo_of(t):  # the admin's upload wins; otherwise a default logo shipped in web/public/teams/<team id>.webp
+    return t.get("logo") or (f"/teams/{t['id']}.webp" if os.path.exists(os.path.join(DEFAULT_LOGOS, t["id"] + ".webp")) else "")
+
+
 def view(admin):
     cur = S["current"]
     teams = []
     for t in S["teams"]:
         d = {k: t[k] for k in ("id", "name", "captain", "purse")}
-        d["logo"] = t.get("logo", "")
+        d["logo"] = logo_of(t)
         d["squad"] = squad(t)
         teams.append(d)
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
@@ -301,7 +308,7 @@ def login(b: dict):
 
 @app.get("/api/teams")  # public: the login page lists the teams
 def teams():
-    return [{k: t.get(k, "") for k in ("id", "name", "captain", "logo")} for t in S["teams"]]
+    return [{"id": t["id"], "name": t["name"], "captain": t["captain"], "logo": logo_of(t)} for t in S["teams"]]
 
 
 @app.post("/api/enter")  # captains enter their (view-only) team screen without a password
