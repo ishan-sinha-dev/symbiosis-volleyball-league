@@ -22,6 +22,7 @@ async function post(url, body) {
   return d
 }
 
+const Logo = ({ size = 40 }) => <img className="logo" src="/logo.webp" alt="Symbiosis Volleyball League" width={size} height={size} style={{ width: size, height: size }} />
 const Avatar = ({ name, cls = '' }) => <div className={'avatar ' + cls} style={{ '--c': hue(name) }}>{initials(name)}</div>
 
 function Login({ onLogin }) {
@@ -33,7 +34,7 @@ function Login({ onLogin }) {
   }
   return (
     <form className="card login" onSubmit={go}>
-      <div style={{ fontSize: 60 }}>🏐</div>
+      <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
       <input placeholder="Team name or admin" value={user} onChange={e => setUser(e.target.value)} autoFocus />
       <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
@@ -84,7 +85,7 @@ export default function App() {
   return (
     <>
       <header>
-        <h1>🏐 SYMBIOSIS VOLLEYBALL LEAGUE</h1>
+        <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1>
         <span className="chip">{admin ? '🎙️ Admin' : `${me.name} · Purse ${inr(me.purse)}`}</span>
         <button onClick={logout}>Logout</button>
       </header>
@@ -126,7 +127,7 @@ function Auction({ s, act, admin, me, col }) {
       <div className="stage">
         {!cur ? (
           <>
-            <div style={{ fontSize: 70 }}>🏐</div>
+            <Logo size={130} />
             <h2>Waiting for the next player…</h2>
             {admin && <button className="pri big" onClick={() => act({ type: 'start' })}>🎲 Draw random player</button>}
           </>
@@ -170,7 +171,7 @@ function Auction({ s, act, admin, me, col }) {
             <div className="bar" style={{ '--c': col(t.id) }}><i style={{ width: (t.purse / Math.max(maxP, 2000000)) * 100 + '%' }} /></div>
             <div className="mut">{t.squad} {t.squad === 1 ? 'player' : 'players'} bought · spent {inr(s.players.filter(p => p.team === t.id).reduce((a, p) => a + p.price, 0))}</div>
             <table style={{ marginTop: 8 }}><tbody>
-              {s.players.filter(p => p.team === t.id).map(p => <tr key={p.id}><td>🏐 {p.name}</td><td style={{ textAlign: 'right', color: 'var(--acc)' }}>{inr(p.price)}</td></tr>)}
+              {s.players.filter(p => p.team === t.id).map(p => <tr key={p.id}><td><Logo size={18} /> {p.name}</td><td style={{ textAlign: 'right', color: 'var(--acc)' }}>{inr(p.price)}</td></tr>)}
             </tbody></table>
           </div>
         ))}

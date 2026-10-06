@@ -264,7 +264,7 @@ def not_found(req, exc):
     if req.url.path.startswith("/api"):
         return JSONResponse({"detail": getattr(exc, "detail", "Not found")}, 404)
     return HTMLResponse("<body style='font-family:system-ui;background:#070b17;color:#eef2fb;text-align:center;padding:18vh 20px'>"
-                        "<div style='font-size:70px'>&#127952;</div><h1>404 &mdash; Out of bounds</h1><p>That page doesn't exist.</p>"
+                        "<img src='/logo.webp' width='110' height='110' style='border-radius:50%;object-fit:cover' alt=''><h1>404 &mdash; Out of bounds</h1><p>That page doesn't exist.</p>"
                         "<a href='/' style='color:#ffb703'>Back to the auction</a></body>", 404)
 
 
