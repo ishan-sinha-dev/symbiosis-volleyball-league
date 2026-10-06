@@ -92,9 +92,9 @@ def import_csv(text):
     return import_rows(rows[0], rows[1:]) if rows else "Nothing to import"
 
 
-def import_xlsx(data):
+def import_xlsx(data, raw=False):
     import base64, openpyxl
-    wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(data)), read_only=True, data_only=True)
+    wb = openpyxl.load_workbook(io.BytesIO(data if raw else base64.b64decode(data)), read_only=True, data_only=True)
     best = None  # the sheet whose first row has a "name" column and the most rows (the raw form responses)
     for ws in wb.worksheets:
         rows = [r for r in ws.iter_rows(values_only=True) if any(c not in (None, "") for c in r)]
@@ -103,6 +103,21 @@ def import_xlsx(data):
     if not best:
         fail("No sheet with a Name column found")
     return import_rows(best[0], best[1:])
+
+
+def import_sheet(url):
+    """Download a *shared* Google Sheet as Excel and import it. Only the sheet id is taken from the link (never fetch arbitrary URLs)."""
+    import urllib.request, urllib.error
+    mm = re.search(r"/spreadsheets/d/([\w-]{20,})", url or "") or fail("That doesn't look like a Google Sheets link")
+    req = urllib.request.Request(f"https://docs.google.com/spreadsheets/d/{mm.group(1)}/export?format=xlsx", headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            body, ctype = r.read(15_000_000), r.headers.get("Content-Type", "")
+    except (urllib.error.URLError, TimeoutError):
+        fail("Could not download the sheet. Check the link and that sharing is 'Anyone with the link'")
+    if "html" in ctype:
+        fail("The sheet isn't shared. Set General access to 'Anyone with the link' (Viewer)")
+    return import_xlsx(body, raw=True)
 
 
 def view(admin):
@@ -210,7 +225,7 @@ def act(role, me, b):
             if p["status"] == "unsold":
                 p["status"] = "pool"
     elif t == "import":
-        msg = import_xlsx(b["xlsx"]) if b.get("xlsx") else import_csv(b.get("csv", ""))
+        msg = import_sheet(b["url"]) if b.get("url") else import_xlsx(b["xlsx"]) if b.get("xlsx") else import_csv(b.get("csv", ""))
         note(msg)
         return msg
     elif t == "addPlayer":

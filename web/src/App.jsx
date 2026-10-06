@@ -312,7 +312,7 @@ function Teams({ s, admin, act, col }) {
 }
 
 function Admin({ s, act }) {
-  const [csv, setCsv] = useState(''), [name, setName] = useState('')
+  const [csv, setCsv] = useState(''), [name, setName] = useState(''), [link, setLink] = useState(() => { try { return localStorage.svlSheet || '' } catch { return '' } })
   const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t]))
   const num = v => (v === '' ? null : +v)
   const upload = async e => {
@@ -329,6 +329,11 @@ function Admin({ s, act }) {
       <div className="card">
         <p className="mut">Upload the registration workbook (.xlsx) or a CSV. The raw form-responses sheet is picked automatically; section headings, duplicates and private columns (email, phone, PRN, photo link) are skipped, and batches and experience are tidied. Players already in the auction are never added twice, so you can re-upload to pick up late registrations.</p>
         <input type="file" accept=".xlsx,.xls,.csv" onChange={upload} />
+        <p className="mut">…or import straight from the Google Sheet (it must be shared as "Anyone with the link"):</p>
+        <div className="row" style={{ marginBottom: 10 }}>
+          <input style={{ flex: 1, minWidth: 220 }} placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
+          <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import from Google Sheet</button>
+        </div>
         <p className="mut">…or paste CSV text:</p>
         <textarea value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row"><button className="pri" onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted</button>

@@ -141,6 +141,9 @@ ok("corrupt xlsx -> clean 400", code(A(type="import", xlsx="bm90IGV4Y2Vs"), 400)
 empty = io.BytesIO(); openpyxl.Workbook().save(empty)
 ok("workbook with no name column -> 400", code(A(type="import", xlsx=base64.b64encode(empty.getvalue()).decode()), 400))
 
+ok("non-sheets link refused", code(A(type="import", url="http://169.254.169.254/latest"), 400) and code(A(type="import", url="https://evil.example/spreadsheets/d/aaaaaaaaaaaaaaaaaaaaaaaa"), 400) is not None)
+ok("captain cannot import from a sheet", code(c.post("/api/act", json={"token": cap, "type": "import", "url": "x"}), 400))
+
 # team logos
 ok("admin sets team logo", code(A(type="team", id="aces", logo="data:image/webp;base64,AAAA"), 200) and main.team("aces")["logo"].startswith("data:image/"))
 ok("non-image logo refused", code(A(type="team", id="aces", logo="http://evil/x.js"), 400))
