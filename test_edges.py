@@ -77,7 +77,7 @@ ok("release of non-sold refused", code(A(type="release", player=sp["id"]), 400))
 
 # unsold flow + direct assign
 A(type="start", player=sp["id"])
-ok("delete on-block player refused", (A(type="delPlayer", player=sp["id"]), main.player(sp["id"]) is not None)[1])
+A(type="start", player=sp["id"])
 ok("unsold", code(A(type="unsold"), 200) and sp["status"] == "unsold")
 ok("assign unsold to team", code(A(type="assign", player=sp["id"], team="volleyrogers", price=75000), 200) and purse("volleyrogers") == 1925000 and sp["status"] == "sold")
 ok("assign already-sold refused", code(A(type="assign", player=sp["id"], team="aces", price=1), 400))
@@ -88,14 +88,17 @@ ok("assign unknown team refused", code(A(type="assign", player=q["id"], team="zz
 A(type="start", player=q["id"])
 ok("assign on-block player clears the block", code(A(type="assign", player=q["id"], team="aces", price=10000), 200) and S()["current"] is None)
 ok("assign with free amount (not a bid step)", q["price"] == 10000 and purse("aces") == 30000 - 10000)
-ok("delete sold player refused", (A(type="delPlayer", player=q["id"]), main.player(q["id"]) is not None)[1])
+ok("delete sold player refunds and removes", code(A(type="delPlayer", player=q["id"]), 200) and main.player(q["id"]) is None and purse("aces") == 30000)
+A(type="start"); cp = main.S["current"]["player"]
+ok("delete on-block player clears the block", code(A(type="delPlayer", player=cp), 200) and S()["current"] is None and main.player(cp) is None)
+ok("delete unknown player -> 4xx", 400 <= A(type="delPlayer", player="zzz").status_code < 500)
 
 # squad limit
 A(type="settings", maxSquad=1)
 r = next(p for p in S()["players"] if p["status"] == "pool")
-ok("assign blocked by squad limit", code(A(type="assign", player=r["id"], team="aces", price=1), 400))
+ok("assign blocked by squad limit", code(A(type="assign", player=r["id"], team="volleyrogers", price=1), 400))
 A(type="start", player=r["id"])
-ok("bid blocked by squad limit", code(bid("aces"), 400))
+ok("bid blocked by squad limit", code(bid("volleyrogers"), 400))
 A(type="withdraw"); A(type="settings", maxSquad=0)
 
 # repool / pool exhaustion
@@ -119,6 +122,15 @@ ok("non-image logo refused", code(A(type="team", id="aces", logo="http://evil/x.
 ok("huge logo refused", code(A(type="team", id="aces", logo="data:image/png;base64," + "A" * 500000), 400))
 ok("captain cannot set logo", code(c.post("/api/act", json={"token": cap, "type": "team", "id": "setpoint", "logo": "data:image/png;base64,AA"}), 400))
 ok("logo removable", code(A(type="team", id="aces", logo=""), 200) and main.team("aces")["logo"] == "")
+
+# remove all players
+A(type="assign", player=next(p for p in S()["players"] if p["status"] == "pool")["id"], team="volleyrogers", price=50000)
+before = purse("volleyrogers")
+ok("clearPlayers removes all, refunds, empties block", code(A(type="clearPlayers"), 200) and S()["players"] == [] and S()["current"] is None and purse("volleyrogers") == before + 50000 + 75000)
+ok("captain cannot clearPlayers", code(c.post("/api/act", json={"token": cap, "type": "clearPlayers"}), 400))
+ok("start with no players refused", code(A(type="start"), 400))
+A(type="import", csv=CSV)
+r = S()["players"][0]
 
 # settings + persistence
 A(type="settings", base=30000, tiers=[[50000, 10000], [None, 25000]])

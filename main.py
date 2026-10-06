@@ -165,10 +165,22 @@ def act(role, me, b):
         if not b.get("name"):
             fail("Name?")
         S["players"].append({"id": secrets.token_hex(4), "name": b["name"], "info": b.get("info", {}), "status": "pool", "team": None, "price": 0})
-    elif t == "delPlayer":
-        p = player(b["player"])
-        if p and p["status"] != "sold" and not (cur and cur["player"] == p["id"]):
-            S["players"].remove(p)
+    elif t == "delPlayer":  # works for any player; a sold player's price is refunded, the block is cleared if needed
+        p = player(b["player"]) or fail("No player")
+        tm = p["team"] and team(p["team"])
+        if tm:
+            tm["purse"] += p["price"]
+        if cur and cur["player"] == p["id"]:
+            S["current"] = None
+        S["players"].remove(p)
+    elif t == "clearPlayers":  # remove every player, refund all sales, empty the block
+        for p in S["players"]:
+            tm = p["team"] and team(p["team"])
+            if tm:
+                tm["purse"] += p["price"]
+        n = len(S["players"])
+        S["players"], S["current"] = [], None
+        note(f"Removed all players ({n})")
     elif t == "team":
         tm = team(b["id"]) or fail("No team")
         for k in ("name", "captain"):

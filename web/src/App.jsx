@@ -10,7 +10,7 @@ const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
 const OK = { bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
-  delPlayer: 'Player deleted', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
+  delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 const COLORS = ['#e63946', '#f77f00', '#2a9d8f', '#8e44ad', '#1d7ee0', '#e84393', '#6ab04c', '#c9a227']
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 const hue = n => `hsl(${[...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 55% 42%)`
@@ -259,10 +259,10 @@ function Players({ s, admin, act, col }) {
               </div>
               <div className="tags" style={{ justifyContent: 'flex-start' }}>{Object.entries(p.info).slice(3).map(([k, v]) => <span key={k} className="pill"><b>{k}:</b> {v}</span>)}</div>
               {t && <div>🏷️ <b>{t.name}</b> · {inr(p.price)}</div>}
-              {admin && p.status !== 'sold' && (
+              {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
-                  <button onClick={() => act({ type: 'start', player: p.id })}>Put on block</button>
-                  <button className="bad" onClick={() => confirm('Delete ' + p.name + '?') && act({ type: 'delPlayer', player: p.id })}>✕</button>
+                  {p.status !== 'sold' && <button onClick={() => act({ type: 'start', player: p.id })}>Put on block</button>}
+                  <button className="bad" onClick={() => confirm('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')) && act({ type: 'delPlayer', player: p.id })}>✕ Delete</button>
                 </div>
               )}
             </div>
@@ -350,6 +350,7 @@ function Admin({ s, act }) {
         <p>Admin password: <code>{s.admin}</code> <button onClick={() => { const v = prompt('New admin password'); v && act({ type: 'settings', admin: v }) }}>✎</button></p>
       </div>
       <h3>⚠️ Danger zone</h3>
+      <button className="bad" style={{ marginRight: 10 }} onClick={() => confirm(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`) && act({ type: 'clearPlayers' })}>Remove all players</button>
       <button className="bad" onClick={() => confirm('Reset ALL sales and purses?') && act({ type: 'resetAll' })}>Reset auction</button>
     </>
   )
