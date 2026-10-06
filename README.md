@@ -24,7 +24,7 @@ The official player-auction web app for the **Symbiosis Volleyball League**, des
 Requirements: Python 3.10+, Node 18+.
 
 ```bash
-pip install fastapi uvicorn
+pip install fastapi uvicorn openpyxl
 cd web && npm install && npm run build && cd ..
 python -m uvicorn main:app --host 0.0.0.0 --port 8000
 ```
@@ -35,7 +35,7 @@ During frontend development, run `npm run dev` inside `web` (it proxies `/api` t
 
 ## Adding the players
 
-Export the registration Google Sheet as CSV (File → Download → CSV), then either:
+Download the registration Google Sheet as Excel (.xlsx) or CSV, then either upload it in **Admin → Import players** (Excel works directly: the raw form-responses sheet is picked automatically, headings, duplicates and private columns are skipped, batches are tidied, and re-uploading later only adds new players), or:
 
 - save it as `players.csv` in the project root before the first start (loaded automatically when there are no players), or
 - upload it in **Admin → Import players**.

@@ -38,21 +38,71 @@ def inr(n): return f"Rs {n:,}"
 def note(m): S["log"].append({"t": time.time(), "m": m})
 
 
+PRIVATE = re.compile(r"email|phone|mobile|contact|timestamp|whatsapp|consent|prn|photo|upload|passport", re.I)
+
+
+def _batch(v):  # "2026-2030" / "26-30" / "(2024-28)" -> "2026-30"; a bare year stays a year
+    n = re.findall(r"\d+", str(v).replace(".0", ""))
+    full = lambda x: x if len(x) == 4 else "20" + x
+    return f"{full(n[0])}-{n[1][-2:]}" if len(n) >= 2 else (full(n[0]) if n else "")
+
+
+def import_rows(h, rows):
+    """Clean a registration sheet (header + rows, from CSV or Excel) and add new players. Returns a summary message."""
+    h = [str(k or "").strip() for k in h]
+    ni = next((i for i, k in enumerate(h) if re.search("name", k, re.I) and not PRIVATE.search(k)), 0)
+    pi = next((i for i, k in enumerate(h) if re.fullmatch(r"prn|reg(istration)? ?(no|number)?", k, re.I)), None)
+    have = {p["name"].lower() for p in S["players"]}
+    seen, added, dupes = set(), 0, 0
+    for r in rows:
+        r = [str(c).strip() if c is not None else "" for c in r] + [""] * len(h)
+        name = " ".join(r[ni].split())
+        if name and (name == name.lower() or name.isupper()):
+            name = name.title()
+        if not name or sum(bool(c) for c in r[: len(h)]) <= 1:  # blank row, or a section heading like "BATCH 23-27" / "SETTER"
+            continue
+        key = (r[pi] if pi is not None and r[pi] else name).lower()
+        if key in seen or name.lower() in have:
+            dupes += 1
+            continue
+        seen.add(key)
+        info = {}
+        for i, k in enumerate(h):
+            v = r[i]
+            if i == ni or not v or not k or PRIVATE.search(k) or re.fullmatch(r"column \d+", k, re.I):
+                continue
+            if re.search("batch", k, re.I):
+                v = _batch(v)
+            elif re.search("experience", k, re.I):
+                v = v.split(" (")[0]
+            elif re.search("position", k, re.I):
+                v = v.title()
+            info[k] = v
+        for i, k in enumerate(h):  # unlabeled extra columns (e.g. "Column 10") hold free-text notes
+            if re.fullmatch(r"column \d+", k, re.I) and r[i]:
+                info["Notes"] = r[i]
+        photo = next((mm.group(1) for i, k in enumerate(h) if re.search("photo|upload", k, re.I) and (mm := re.search(r"(?:id=|/d/)([\w-]{10,})", r[i]))), "")
+        S["players"].append({"id": secrets.token_hex(4), "name": name, "info": info, "photo": photo, "status": "pool", "team": None, "price": 0})
+        added += 1
+    return f"Imported {added} players" + (f" ({dupes} duplicates skipped)" if dupes else "")
+
+
 def import_csv(text):
     rows = [r for r in csv.reader(io.StringIO(text)) if any(c.strip() for c in r)]
-    if not rows:
-        return 0
-    h, rows = rows[0], rows[1:]
-    ni = next((i for i, k in enumerate(h) if re.search("name", k, re.I) and not HIDDEN.search(k)), 0)
-    n = 0
-    for r in rows:
-        name = r[ni].strip() if ni < len(r) else ""
-        if not name:
-            continue
-        info = {k.strip(): r[i].strip() for i, k in enumerate(h) if i != ni and i < len(r) and r[i].strip() and not HIDDEN.search(k)}
-        S["players"].append({"id": secrets.token_hex(4), "name": name, "info": info, "status": "pool", "team": None, "price": 0})
-        n += 1
-    return n
+    return import_rows(rows[0], rows[1:]) if rows else "Nothing to import"
+
+
+def import_xlsx(data):
+    import base64, openpyxl
+    wb = openpyxl.load_workbook(io.BytesIO(base64.b64decode(data)), read_only=True, data_only=True)
+    best = None  # the sheet whose first row has a "name" column and the most rows (the raw form responses)
+    for ws in wb.worksheets:
+        rows = [r for r in ws.iter_rows(values_only=True) if any(c not in (None, "") for c in r)]
+        if rows and any(re.search("name", str(c or ""), re.I) for c in rows[0]) and (best is None or len(rows) > len(best)):
+            best = rows
+    if not best:
+        fail("No sheet with a Name column found")
+    return import_rows(best[0], best[1:])
 
 
 def view(admin):
@@ -160,7 +210,9 @@ def act(role, me, b):
             if p["status"] == "unsold":
                 p["status"] = "pool"
     elif t == "import":
-        note(f"Imported {import_csv(b.get('csv', ''))} players")
+        msg = import_xlsx(b["xlsx"]) if b.get("xlsx") else import_csv(b.get("csv", ""))
+        note(msg)
+        return msg
     elif t == "addPlayer":
         if not b.get("name"):
             fail("Name?")
@@ -272,12 +324,14 @@ async def events(token: str):
 def do(b: dict):
     a = who(b.get("token"))
     try:
-        act(a["role"], a.get("id"), b)
-    except (ValueError, TypeError, KeyError):
+        msg = act(a["role"], a.get("id"), b)
+    except HTTPException:
+        raise
+    except Exception:  # bad numbers, corrupt uploads, missing fields
         fail("Invalid input")
     save()
     push()
-    return {}
+    return {"msg": msg} if msg else {}
 
 
 SEED = os.path.join(os.path.dirname(__file__), "players.csv")  # drop the sheet's CSV here; loaded once when no players exist

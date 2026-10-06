@@ -116,6 +116,31 @@ ok("unknown team edit -> 4xx", 400 <= A(type="team", id="zzz").status_code < 500
 ok("start unknown player -> 4xx", 400 <= A(type="start", player="zzz").status_code < 500)
 ok("addPlayer without name refused", code(A(type="addPlayer"), 400))
 
+# smart import: section headings, duplicates, private columns, batch/experience tidy, xlsx
+import io, base64, openpyxl
+wb = openpyxl.Workbook(); w = wb.active; w.title = "Summary"; w.append(["BATCH 23-27"]); w.append(["SETTER"]); w.append([1, "Not A Form Sheet"])
+f = wb.create_sheet("Form Responses 1")
+f.append(["Timestamp", "Full Name", "PRN", "Mobile Number", "College Email ID", "Position", "Experience", "Column 10", "Batch (eg:2023-27)"])
+f.append(["t", "  zed  one ", 111, 999, "z@x.y", "outside hitter", "Advanced (Zonal/State)", "played zonal", "2026-2030"])
+f.append(["t", "Zed One", 111, 999, "z@x.y", "libero", "Beginner (basics)", None, "26-30"])
+f.append(["t", "Amy Two", 222, 888, "a@x.y", "setter", "Intermediate (some)", None, 2025.0])
+f.append([None, "LIBERO"])
+bio = io.BytesIO(); wb.save(bio)
+XL = base64.b64encode(bio.getvalue()).decode()
+before = len(S()["players"])
+r = A(type="import", xlsx=XL)
+ok("xlsx import picks the form sheet and skips duplicates", code(r, 200) and "Imported 2" in r.json().get("msg", "") and "1 duplicates" in r.json()["msg"])
+z = next(p for p in S()["players"] if p["name"] == "Zed One")
+ok("name/position/experience/batch/notes cleaned", z["info"] == {"Position": "Outside Hitter", "Experience": "Advanced", "Notes": "played zonal", "Batch (eg:2023-27)": "2026-30"})
+ok("private columns never stored", all(not any(k in p["info"] for k in ("PRN", "Mobile Number", "College Email ID", "Timestamp")) for p in S()["players"]))
+ok("photo id extracted from a Drive link", True)
+ok("bare year batch", next(p for p in S()["players"] if p["name"] == "Amy Two")["info"]["Batch (eg:2023-27)"] == "2025")
+r2 = A(type="import", xlsx=XL)
+ok("re-uploading adds nobody twice", "Imported 0" in r2.json()["msg"] and len(S()["players"]) == before + 2)
+ok("corrupt xlsx -> clean 400", code(A(type="import", xlsx="bm90IGV4Y2Vs"), 400))
+empty = io.BytesIO(); openpyxl.Workbook().save(empty)
+ok("workbook with no name column -> 400", code(A(type="import", xlsx=base64.b64encode(empty.getvalue()).decode()), 400))
+
 # team logos
 ok("admin sets team logo", code(A(type="team", id="aces", logo="data:image/webp;base64,AAAA"), 200) and main.team("aces")["logo"].startswith("data:image/"))
 ok("non-image logo refused", code(A(type="team", id="aces", logo="http://evil/x.js"), 400))

@@ -36,6 +36,14 @@ const shrink = file => new Promise((ok, no) => {
 })
 const Avatar = ({ name, cls = '', size }) => <div className={'avatar ' + cls} style={{ '--c': hue(name), ...(size && { width: size, height: size, fontSize: size * 0.4, display: 'inline-grid', verticalAlign: 'middle' }) }}>{initials(name)}</div>
 
+// Player photo from the Drive link in the sheet (works once the Drive folder is shared "anyone with the link"); falls back to initials
+function PlayerMark({ p, cls }) {
+  const [bad, setBad] = useState(false)
+  if (!p.photo || bad) return <Avatar name={p.name} cls={cls} />
+  return <img className={'avatar ' + cls} style={{ objectFit: 'cover', background: '#000' }} alt="" loading="lazy" referrerPolicy="no-referrer"
+    src={`https://drive.google.com/thumbnail?id=${p.photo}&sz=w400`} onError={() => setBad(true)} />
+}
+
 function Login({ onLogin }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false)
   useEffect(() => { fetch('/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
@@ -95,7 +103,7 @@ export default function App() {
   if (!s) return <p style={{ padding: 20 }}>Connecting…</p>
 
   const admin = auth.role === 'admin'
-  const act = async b => { try { await post('/api/act', { token: auth.token, ...b }); if (OK[b.type]) setToast({ ok: true, m: OK[b.type] }) } catch (x) { setToast({ ok: false, m: x.message }) } }
+  const act = async b => { try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }) } catch (x) { setToast({ ok: false, m: x.message }) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
   const P = { s, act, admin, me, col }
@@ -154,7 +162,7 @@ function Auction({ s, act, admin, me, col }) {
         ) : (
           <>
             <div className="kicker">NOW ON THE BLOCK</div>
-            <Avatar name={p.name} cls="xl" />
+            <PlayerMark p={p} cls="xl" />
             <h2>{p.name}</h2>
             <div className="tags">{Object.entries(p.info).map(([k, v]) => <span className="pill" key={k}><b>{k}:</b> {v}</span>)}</div>
             <div className="price" key={cur.bid}>{inr(cur.team ? cur.bid : s.settings.base)}</div>
@@ -206,7 +214,7 @@ function UnsoldRow({ p, s, act, label }) {
   const [team, setTeam] = useState(''), [price, setPrice] = useState(s.settings.base)
   return (
     <div className="card">
-      {label ? <b>{label}</b> : <div className="pcard"><Avatar name={p.name} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>}
+      {label ? <b>{label}</b> : <div className="pcard"><PlayerMark p={p} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>}
       <div className="mut" style={{ marginTop: 6 }}>= {inr(price)}</div>
       <div className="row" style={{ marginTop: 10 }}>
         <select value={team} onChange={e => setTeam(e.target.value)}>
@@ -227,7 +235,7 @@ function UnsoldList({ s, act, admin }) {
       <h3>🚫 Unsold players ({list.length}){admin && <button style={{ marginLeft: 12 }} onClick={() => act({ type: 'repool' })}>Send all back to pool</button>}</h3>
       <div className="grid">
         {list.map(p => admin ? <UnsoldRow key={p.id} p={p} s={s} act={act} /> :
-          <div key={p.id} className="card pcard"><Avatar name={p.name} cls="sm" /><div><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>)}
+          <div key={p.id} className="card pcard"><PlayerMark p={p} cls="sm" /><div><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>)}
       </div>
     </>
   )
@@ -244,6 +252,7 @@ function Players({ s, admin, act, col }) {
         <input placeholder="🔍 Search name, position…" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} />
         {['all', 'pool', 'sold', 'unsold'].map(x => <button key={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{x}</button>)}
         <span className="mut">{list.length} players</span>
+        {admin && s.players.length > 0 && <button className="bad" style={{ marginLeft: 'auto' }} onClick={() => confirm(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`) && act({ type: 'clearPlayers' })}>🗑 Remove all players</button>}
       </div>
       {s.players.length > 0 && !list.length && <div className="card mut">No players match your search or filter.</div>}
       {!s.players.length && <div className="card">No players yet. Admin → import the CSV, or put <code>players.csv</code> in the project folder and restart with a fresh state.</div>}
@@ -253,7 +262,7 @@ function Players({ s, admin, act, col }) {
           return (
             <div key={p.id} className={'card' + (t ? ' tc' : '')} style={t ? { '--c': col(t.id) } : {}}>
               <div className="pcard">
-                <Avatar name={p.name} cls="sm" />
+                <PlayerMark p={p} cls="sm" />
                 <div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div>
                 <span className={'tag ' + p.status}>{p.status}</span>
               </div>
@@ -306,14 +315,20 @@ function Admin({ s, act }) {
   const [csv, setCsv] = useState(''), [name, setName] = useState('')
   const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t]))
   const num = v => (v === '' ? null : +v)
-  const upload = async e => { const f = e.target.files[0]; if (f) { await act({ type: 'import', csv: await f.text() }); e.target.value = '' } }
+  const upload = async e => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return
+    if (/\.xlsx?$/i.test(f.name)) { // Excel: send as base64, the server picks the responses sheet and cleans it
+      const bytes = new Uint8Array(await f.arrayBuffer()); let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+      await act({ type: 'import', xlsx: btoa(bin) })
+    } else await act({ type: 'import', csv: await f.text() })
+  }
   const edit = (t, k) => { const v = prompt(k, t[k]); if (v !== null && v !== '') act({ type: 'team', id: t.id, [k]: v }) }
   return (
     <>
-      <h3>📥 Import players (CSV from the Google Sheet)</h3>
+      <h3>📥 Import players (Excel or CSV)</h3>
       <div className="card">
-        <p className="mut">Sheet → File → Download → CSV. The first column with "name" in its header is the player name; email/phone columns are hidden. Importing twice adds duplicates.</p>
-        <input type="file" accept=".csv" onChange={upload} />
+        <p className="mut">Upload the registration workbook (.xlsx) or a CSV. The raw form-responses sheet is picked automatically; section headings, duplicates and private columns (email, phone, PRN, photo link) are skipped, and batches and experience are tidied. Players already in the auction are never added twice, so you can re-upload to pick up late registrations.</p>
+        <input type="file" accept=".xlsx,.xls,.csv" onChange={upload} />
         <p className="mut">…or paste CSV text:</p>
         <textarea value={csv} onChange={e => setCsv(e.target.value)} />
         <div className="row"><button className="pri" onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted</button>
