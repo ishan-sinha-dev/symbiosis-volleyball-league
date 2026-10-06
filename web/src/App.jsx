@@ -124,10 +124,11 @@ export default function App() {
   if (!s) return <p style={{ padding: 20 }}>Connecting…</p>
 
   const admin = auth.role === 'admin'
-  const act = async b => { try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }) } catch (x) { setToast({ ok: false, m: x.message }) } }
+  const act = async b => { try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
   const P = { s, act, admin, me, col }
+  const goAuction = () => { setTab('auction'); window.scrollTo(0, 0) }
   const tabs = ['auction', 'players', 'teams', ...(admin ? ['admin'] : [])]
   const sold = flash && /^SOLD/.test(flash) && flash.match(/^SOLD: (.+) to (.+) for (.+)$/)
 
@@ -142,7 +143,7 @@ export default function App() {
       <nav className={menu ? 'open' : ''}>{tabs.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMenu(false) }}>{t[0].toUpperCase() + t.slice(1)}</button>)}</nav>
       <main>
         {tab === 'auction' && <Auction {...P} />}
-        {tab === 'players' && <Players {...P} />}
+        {tab === 'players' && <Players {...P} goAuction={goAuction} />}
         {tab === 'teams' && <Teams {...P} />}
         {tab === 'admin' && <Admin {...P} />}
       </main>
@@ -263,7 +264,7 @@ function UnsoldList({ s, act, admin }) {
   )
 }
 
-function Players({ s, admin, act, col }) {
+function Players({ s, admin, act, col, goAuction }) {
   const [f, setF] = useState('all'), [q, setQ] = useState('')
   const hit = p => (f === 'all' || p.status === f) && (p.name + Object.values(p.info).join(' ')).toLowerCase().includes(q.toLowerCase())
   const list = s.players.filter(hit)
@@ -292,7 +293,7 @@ function Players({ s, admin, act, col }) {
               {t && <div>🏷️ <b>{t.name}</b> · {inr(p.price)}</div>}
               {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
-                  {p.status !== 'sold' && <button onClick={() => act({ type: 'start', player: p.id })}>Put on block</button>}
+                  {p.status !== 'sold' && <button onClick={async () => { if (await act({ type: 'start', player: p.id })) goAuction() }}>Put on block</button>}
                   <button className="bad" onClick={() => ask('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')).then(y => y && act({ type: 'delPlayer', player: p.id }))}>✕ Delete</button>
                 </div>
               )}
