@@ -1,6 +1,6 @@
 # 🏐 Symbiosis Volleyball League
 
-A live player-auction web app. The admin runs the auction from one screen; all 8 team captains watch the same live view on their own devices and see purses, bids and squads update instantly.
+The official player-auction web app for the **Symbiosis Volleyball League**, designed and built by **Ishan Sinha (Batch 23-27)**. The admin runs the auction from one screen; all 8 team captains watch the same live view on their own devices and see purses, bids and squads update instantly.
 
 **Stack:** Python (FastAPI) backend · React (Vite) frontend · live updates over Server-Sent Events · state saved to a local JSON file (no database needed).
 
@@ -15,6 +15,7 @@ A live player-auction web app. The admin runs the auction from one screen; all 8
 - **Amounts in words.** Prices and purses show as e.g. "₹ 1 Lakh 35 Thousand", not raw digits.
 - **Celebration screens.** A full-screen SOLD / UNSOLD overlay with confetti on every connected device.
 - **Players tab.** Searchable, filterable cards (all / pool / sold / unsold) with every column from the registration sheet.
+- **Main screen team boxes.** Each team's box shows its captain, purse left, total spent and every player bought with the amount paid.
 - **Teams tab.** Each team's captain, purse left, amount spent and squad with the price paid for each player. Admin can release a player (price is refunded).
 - **Admin tab.** Import players from CSV, add or delete players, edit team names, captains, passwords and purses, edit bid rules, reset the auction.
 
@@ -50,6 +51,8 @@ There is one admin login and one login per team. The admin manages the team logi
 ```
 main.py          FastAPI app: auth, auction rules, live event stream, JSON persistence
 test_main.py     Smoke test of the auction flow (python test_main.py)
+test_edges.py    Edge-case tests: permissions, purses, increments, imports (python test_edges.py)
+LICENSE          All rights reserved - Ishan Sinha
 web/src/App.jsx  React UI (login, auction stage, players, teams, admin)
 web/src/style.css
 ```
@@ -58,4 +61,6 @@ State lives in `state.json`; delete it to start a completely fresh auction.
 
 ## Credits & license
 
-Designed and built by **Ishan Sinha** (Batch 23-27). All rights reserved - see [LICENSE](LICENSE).
+Designed and built by **Ishan Sinha** (Batch 23-27) for the Symbiosis Volleyball League.
+
+Copyright (c) Ishan Sinha. All rights reserved. This project may not be copied, modified, redistributed or presented as someone else's work without written permission - see [LICENSE](LICENSE). A credit footer is shown on every page of the app and must not be removed.
