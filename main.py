@@ -113,8 +113,10 @@ def import_sheet(url):
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             body, ctype = r.read(15_000_000), r.headers.get("Content-Type", "")
+    except urllib.error.HTTPError as e:
+        fail("The sheet isn't shared. Set General access to 'Anyone with the link' (Viewer)" if e.code in (401, 403, 404) else f"Google returned an error ({e.code})")
     except (urllib.error.URLError, TimeoutError):
-        fail("Could not download the sheet. Check the link and that sharing is 'Anyone with the link'")
+        fail("Could not reach Google. Check the internet connection")
     if "html" in ctype:
         fail("The sheet isn't shared. Set General access to 'Anyone with the link' (Viewer)")
     return import_xlsx(body, raw=True)
