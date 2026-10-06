@@ -351,6 +351,7 @@ function Admin({ s, act }) {
       <div className="card">
         <p className="mut">Upload the registration workbook (.xlsx) or a CSV. The raw form-responses sheet is picked automatically; section headings, duplicates and private columns (email, phone, PRN, photo link) are skipped, and batches and experience are tidied. Players already in the auction are never added twice, so you can re-upload to pick up late registrations.</p>
         <input type="file" accept=".xlsx,.xls,.csv" onChange={upload} />
+        <p style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--acc)', background: 'rgba(255,183,3,.08)' }}>📷 <b>Player photos:</b> for photos to show, keep the Google Drive sharing set to <b>"Anyone with the link"</b> (Viewer) on both the registration <b>sheet</b> and the form's <b>photo upload folder</b> (the Drive folder ending in "(File responses)"). Without it, players show their initials instead.</p>
         <p className="mut">…or import straight from the Google Sheet (it must be shared as "Anyone with the link"):</p>
         <div className="row" style={{ marginBottom: 10 }}>
           <input style={{ flex: 1, minWidth: 220 }} placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />

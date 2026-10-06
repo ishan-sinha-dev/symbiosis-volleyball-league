@@ -64,3 +64,7 @@ State lives in `state.json`; delete it to start a completely fresh auction.
 Designed and built by **Ishan Sinha** (Batch 23-27) for the Symbiosis Volleyball League.
 
 Copyright (c) Ishan Sinha. All rights reserved. This project may not be copied, modified, redistributed or presented as someone else's work without written permission - see [LICENSE](LICENSE). A credit footer is shown on every page of the app and must not be removed.
+
+## Player photos
+
+Photos come from the Drive links in the registration sheet. For them to show, keep Google Drive sharing set to **Anyone with the link (Viewer)** on both the sheet and the form's photo upload folder (named like "... (File responses)"). Otherwise players show their initials.
