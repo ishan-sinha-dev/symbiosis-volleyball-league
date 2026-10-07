@@ -10,12 +10,13 @@ DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "fin
 
 
 def new():
-    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": []}
+    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": [], "potm": {}}
 
 
 def upgrade(T):
     """Fill in anything a state saved by an older version is missing."""
     T.setdefault("schedule", {})
+    T.setdefault("potm", {})
     T.setdefault("order", [m["id"] for m in T.get("matches", [])])
     saved = T.get("settings", {})
     T["settings"] = {**DEFAULTS, **saved, "koSets": {**DEFAULTS["koSets"], **saved.get("koSets", {})}}
@@ -279,6 +280,19 @@ def pull_forward(T, date, count, gap, until, close_gap=True):
     return len(moved), moved[0][1], cursor
 
 
+def set_potm(T, key, name):
+    """Player of the match: free text written by the admin (blank clears it). key is a league match id or a playoff key."""
+    if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):
+        raise ValueError("No such match")
+    name = " ".join(str(name or "").split())
+    if len(name) > 60:
+        raise ValueError("Keep the name under 60 characters")
+    if name:
+        T["potm"][key] = name
+    else:
+        T["potm"].pop(key, None)
+
+
 def update_settings(T, **kw):
     try:
         for k in DEFAULTS:
@@ -297,4 +311,4 @@ def view(T, ids):
     po = playoffs(T, ids)
     final = po[3]
     return {"settings": T["settings"], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
-            "schedule": T.get("schedule", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
+            "schedule": T.get("schedule", {}), "potm": T.get("potm", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}

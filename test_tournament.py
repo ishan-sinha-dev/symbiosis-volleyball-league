@@ -174,6 +174,23 @@ old = {"settings": {}, "matches": [{"id": "L1", "a": "x", "b": "y", "round": 1, 
 ok("old state without play order gets one", tn.upgrade(old)["order"] == ["L1"])
 A(type="resetTournament")
 
+# player of the match
+A(type="resetTournament"); A(type="genFixtures")
+mid = T()["matches"][0]["id"]
+ok("captain cannot set player of the match", c.post("/api/act", json={"token": cap, "type": "setPotm", "match": mid, "name": "X"}).status_code == 400)
+ok("admin sets player of the match", A(type="setPotm", match=mid, name="  Rohan   Mehta ").status_code == 200 and view()["potm"][mid] == "Rohan Mehta")
+ok("it works for knockout matches too", A(type="setPotm", match="final", name="Priya Nair").status_code == 200 and view()["potm"]["final"] == "Priya Nair")
+ok("blank clears it", A(type="setPotm", match=mid, name="   ").status_code == 200 and mid not in view()["potm"])
+ok("unknown match and over-long name refused", A(type="setPotm", match="L99", name="X").status_code == 400 and A(type="setPotm", match=mid, name="x" * 61).status_code == 400)
+A(type="setPotm", match=mid, name="Kept")
+ok("undo takes it back", A(type="undoLast").status_code == 200 and mid not in view()["potm"])
+A(type="setPotm", match=mid, name="Kept")
+A(type="genFixtures")
+ok("new fixtures drop league names but keep knockout names", mid not in T()["potm"] and T()["potm"].get("final") == "Priya Nair")
+A(type="resetTournament")
+ok("reset clears all of them", T()["potm"] == {})
+ok("older saved tournaments get the field", tn.upgrade({"settings": {}, "matches": [], "playoffs": {}})["potm"] == {})
+
 # moving matches
 A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
 ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]

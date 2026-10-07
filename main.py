@@ -352,17 +352,21 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "setPotm"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
                 T["matches"], T["playoffs"] = tn.fixtures(ids), {}
                 T["order"] = [x["id"] for x in T["matches"]]
-                T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.DEPENDS}  # old league dates no longer match the new fixtures
+                T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.DEPENDS}
+                T["potm"] = {k: v for k, v in T["potm"].items() if k in tn.DEPENDS}  # old league dates no longer match the new fixtures
                 return f"Created {len(T['matches'])} fixtures"
             if t == "resetTournament":
-                T["matches"], T["playoffs"], T["schedule"], T["order"] = [], {}, {}, []
+                T["matches"], T["playoffs"], T["schedule"], T["order"], T["potm"] = [], {}, {}, [], {}
                 return "Tournament reset"
+            if t == "setPotm":
+                tn.set_potm(T, b.get("match"), b.get("name"))
+                return "Player of the match saved"
             if t == "setSchedule":
                 tn.set_schedule(T, b.get("match"), b.get("when"), b.get("court"))
                 return "Schedule saved"
@@ -488,7 +492,7 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
           "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
-          "resetTournament": "tournament reset", "clearLog": "cleared live log", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
+          "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward"}
 
 

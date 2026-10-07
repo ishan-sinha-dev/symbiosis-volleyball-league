@@ -9,7 +9,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { clearLog: 'Live log cleared', undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { setPotm: 'Player of the match saved', clearLog: 'Live log cleared', undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -509,7 +509,7 @@ function Tournament({ s, act, admin }) {
             <div key={d || 'none'}>
               <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}</h3>
               <div className="grid">
-                {T.matches.filter(m => (T.schedule[m.id]?.when || '').slice(0, 10) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} />)}
+                {T.matches.filter(m => (T.schedule[m.id]?.when || '').slice(0, 10) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} />)}
               </div>
             </div>
           ))}
@@ -518,7 +518,7 @@ function Tournament({ s, act, admin }) {
 
       {view === 'schedule' && <Schedule T={T} Name={Name} admin={admin} act={act} tm={tm} />}
 
-      {view === 'playoffs' && <Bracket T={T} Name={Name} admin={admin} act={act} tm={tm} />}
+      {view === 'playoffs' && <Bracket T={T} Name={Name} admin={admin} act={act} tm={tm} s={s} />}
 
       {view === 'format' && (
         <div className="card">
@@ -548,6 +548,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
       <div className="row" style={{ gap: 10, margin: '4px 0' }}>
         <Name id={it.a} label={it.aLabel} /><b>{done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
       </div>
+      {it.potm && <div className="potm">⭐ Player of the match: <b>{it.potm}</b></div>}
       {admin && (
         <div className="row" style={{ marginTop: 6 }}>
           <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
@@ -589,7 +590,7 @@ function Schedule({ T, Name, admin, act, tm }) {
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Match ${m.no}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
-  ].map(i => ({ ...i, ...(T.schedule[i.key] || {}) }))
+  ].map(i => ({ ...i, ...(T.schedule[i.key] || {}), potm: T.potm[i.key] }))
   const nm = (id, label) => (id ? tm(id).name : label)
   const all = items.map(i => ({ key: i.key, when: i.when, text: `${i.title}: ${nm(i.a, i.aLabel)} v ${nm(i.b, i.bLabel)}` }))
   const leagueDays = [...new Set(items.filter(i => i.when && /^L/.test(i.key)).map(i => i.when.slice(0, 10)))].sort()
@@ -658,7 +659,22 @@ function Schedule({ T, Name, admin, act, tm }) {
   )
 }
 
-function MatchCard({ m, Name, admin, act, sched, all, tm }) {
+// Player of the match: shown to everyone, written by the admin (suggestions: the two squads and captains, but any name can be typed)
+function PotmEntry({ k, a, b, value, s, act }) {
+  const [v, setV] = useState(value || '')
+  useEffect(() => setV(value || ''), [value])
+  const names = [...new Set([...s.players.filter(p => p.team === a || p.team === b).map(p => p.name), ...s.teams.filter(t => t.id === a || t.id === b).map(t => t.captain)])]
+  const id = 'potm-' + k
+  return (
+    <div className="row" style={{ marginTop: 8 }}>
+      <input list={id} placeholder="⭐ Player of the match" value={v} onChange={e => setV(e.target.value)} style={{ flex: 1, minWidth: 0 }} maxLength={60} />
+      <datalist id={id}>{names.map(n => <option key={n} value={n} />)}</datalist>
+      <button disabled={v.trim() === (value || '')} onClick={() => act({ type: 'setPotm', match: k, name: v })}>Save</button>
+    </div>
+  )
+}
+
+function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s }) {
   const done = m.sa != null
   const [other, setOther] = useState('')
   return (
@@ -667,7 +683,9 @@ function MatchCard({ m, Name, admin, act, sched, all, tm }) {
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : '-'}</b></div>
       <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'}</div>
+      {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
+      {admin && <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />}
       {admin && (
         <div className="row" style={{ marginTop: 8 }}>
           <select value={other} onChange={e => setOther(e.target.value)} style={{ minWidth: 0, flex: 1 }} aria-label="Swap with">
@@ -715,9 +733,9 @@ function TournamentSettings({ st, act }) {
 }
 
 // Qualifier graph: Q1 and Eliminator -> Qualifier 2 -> Final, drawn with SVG connectors
-function Bracket({ T, Name, admin, act, tm }) {
+function Bracket({ T, Name, admin, act, tm, s }) {
   const po = Object.fromEntries(T.playoffs.map(n => [n.key, n]))
-  const W = 250, H = admin ? 196 : 118, Y2 = H + 60, YF = Y2 / 2, CH = Y2 + H + 10   // node size, row of the lower matches, final row, canvas height
+  const W = 250, H = admin ? 236 : 132, Y2 = H + 60, YF = Y2 / 2, CH = Y2 + H + 10   // node size, row of the lower matches, final row, canvas height
   const pos = { q1: [0, 0], elim: [0, Y2], q2: [330, Y2], final: [660, YF] }
   const line = (d, dash) => <path d={d} fill="none" stroke="var(--acc)" strokeWidth="2" strokeDasharray={dash ? '6 5' : undefined} opacity=".75" />
   const champ = T.champion && tm(T.champion)
@@ -738,7 +756,9 @@ function Bracket({ T, Name, admin, act, tm }) {
               <div className="blabel">{n.label} · {bestOf(n.setsToWin)}</div>
               <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
               <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
+              {T.potm[n.key] && <div className="potm">⭐ <b>{T.potm[n.key]}</b></div>}
               {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
+              {admin && n.a && n.b && <PotmEntry k={n.key} a={n.a} b={n.b} value={T.potm[n.key]} s={s} act={act} />}
             </div>
           ))}
         </div>

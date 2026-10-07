@@ -186,3 +186,6 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 .bidlist li.more { display:block; text-align:center; border-left:0; background:none }
 
 .overlay .card p { font-size:14px; margin:8px 0 }
+
+.potm { margin-top:8px; padding:5px 10px; border-radius:8px; background:rgba(255,183,3,.12); border:1px solid rgba(255,183,3,.4); font-size:13px }
+.potm b { color:var(--acc) }
