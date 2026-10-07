@@ -38,4 +38,14 @@ tn.auto_schedule(T, "2026-10-11", "16:00", 30, 10, {"date": "2026-10-12", "time"
 ok("knockout schedule covers only the active matches", [k for k in T["schedule"] if k in tn.DEPENDS] == ["q1", "elim", "final"])
 tn.update_settings(T, format="final")
 ok("dropping matches removes their dates", [k for k in T["schedule"] if k in tn.DEPENDS] == ["final"])
+ids = [f"t{i}" for i in range(8)]
+T = tn.new(); T["matches"] = tn.fixtures(ids)
+ok("no table yet: slots empty", all(n["a"] is None and not n["provisional"] for n in tn.view(T, ids)["playoffs"]))
+m = T["matches"][0]; tn.set_result(T, ids, m["id"], 2, 0)
+po = tn.view(T, ids)["playoffs"]
+ok("mid-league: slots follow the live table, marked provisional", po[0]["a"] == m["a"] and po[0]["provisional"] and po[1]["a"] is not None)
+try: tn.set_result(T, ids, "q1", 3, 0); ok("no knockout result while provisional", False)
+except ValueError: ok("no knockout result while provisional", True)
+T, ids = played(8, "ipl")
+ok("league done: final seeds, not provisional", not any(n["provisional"] for n in tn.view(T, ids)["playoffs"]))
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")

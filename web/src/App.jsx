@@ -764,10 +764,10 @@ function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s }) {
       <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`} · {bestOf(n.setsToWin)}</div>
       <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
       <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
-      {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
-      {admin && n.a && n.b && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
+      {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
+      {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
     </div>
   )
 }
@@ -827,7 +827,7 @@ function Bracket({ T, Name, admin, act, tm, s }) {
   return (
     <>
       {champ && <div className="card" style={{ textAlign: 'center', marginBottom: 14, borderColor: 'var(--acc)' }}><div className="mut">🏆 CHAMPIONS</div><h2 style={{ margin: '6px 0' }}><TeamMark t={champ} size={44} /> {champ.name}</h2></div>}
-      {!T.leagueDone && <div className="card mut" style={{ marginBottom: 14 }}>The playoff teams are decided when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played). Until then the graph shows the places each slot is waiting for.</div>}
+      {!T.leagueDone && <div className="card mut" style={{ marginBottom: 14 }}>{T.playoffs.some(n => n.provisional) ? `Teams shown are the current top ${T.qualify} of the points table and update after every league match.` : 'The playoff teams come from the points table once league matches are played.'} They are final when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played).</div>}
       <div className="bracketwrap">
         <div className="bracket" style={{ width: CW, height: CH }}>
           <svg width={CW} height={CH} style={{ position: 'absolute', inset: 0 }}>
@@ -844,12 +844,12 @@ function Bracket({ T, Name, admin, act, tm, s }) {
           </svg>
           {T.playoffs.map(n => (
             <div key={n.key} className={'bnode' + (n.key === 'final' ? ' final' : '')} style={{ left: pos[n.key][0], top: pos[n.key][1], width: W, height: H }}>
-              <div className="blabel">{n.label} · {bestOf(n.setsToWin)}</div>
+              <div className="blabel">{n.label} · {bestOf(n.setsToWin)}{n.provisional && n.a && ' · current table'}</div>
               <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
               <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
               {T.potm[n.key] && <div className="potm">⭐ <b>{T.potm[n.key]}</b></div>}
-              {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
-              {admin && n.a && n.b && <PotmEntry k={n.key} a={n.a} b={n.b} value={T.potm[n.key]} s={s} act={act} />}
+              {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
+              {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={T.potm[n.key]} s={s} act={act} />}
             </div>
           ))}
         </div>

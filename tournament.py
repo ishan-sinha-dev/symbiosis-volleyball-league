@@ -94,18 +94,25 @@ def _seeds(T, ids):
     return tuple(r["team"] for r in st[:k]) if league_done(T) and len(st) >= k else None
 
 
-def playoffs(T, ids):
+def playoffs(T, ids, live=False):
+    """The playoff graph. live=True (display only) fills the slots from the current table while the league is still running,
+    marked provisional: those teams cannot be given results until the league is finished."""
     f = fmt(T, len(ids))
-    top = _seeds(T, ids) or (None,) * FORMATS[f][1]
+    k = FORMATS[f][1]
+    top = _seeds(T, ids)
+    prov = False
+    if not top and live and any(m["sa"] is not None for m in T["matches"]) and len(ids) >= k:
+        top, prov = tuple(r["team"] for r in standings(T, ids)[:k]), True
+    top = top or (None,) * k
     res = T["playoffs"]
 
     def node(key, label, a, b, la, lb):
         r = res.get(key) or {}
         sa, sb = r.get("sa"), r.get("sb")
         win = lose = None
-        if a and b and sa is not None:
+        if a and b and sa is not None and not prov:
             win, lose = (a, b) if sa > sb else (b, a)
-        return {"setsToWin": T["settings"]["koSets"][key], "key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose}
+        return {"setsToWin": T["settings"]["koSets"][key], "key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose, "provisional": prov}
 
     if f == "final":
         return [node("final", "Final", top[0], top[1], "1st in table", "2nd in table")]
@@ -349,7 +356,7 @@ def update_settings(T, **kw):
 
 
 def view(T, ids):
-    po = playoffs(T, ids)
+    po = playoffs(T, ids, live=True)
     final = po[-1]
     f = fmt(T, len(ids))
     return {"settings": T["settings"], "format": f, "qualify": FORMATS[f][1], "keys": FORMATS[f][0], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
