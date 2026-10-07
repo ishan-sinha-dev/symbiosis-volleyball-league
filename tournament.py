@@ -1,0 +1,135 @@
+"""Tournament logic: round-robin fixtures, standings and the IPL-style playoff graph. Pure functions on a plain dict, no web code."""
+
+DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2}  # points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost
+# playoff match -> later matches that depend on its winner/loser
+DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "final": []}
+
+
+def new():
+    return {"settings": dict(DEFAULTS), "matches": [], "playoffs": {}}
+
+
+def fixtures(ids):
+    """Single round robin by the circle method: every pair once, each team plays once per round."""
+    teams, out = list(ids), []
+    if len(teams) % 2:
+        teams.append(None)
+    n = len(teams)
+    for r in range(n - 1):
+        for i in range(n // 2):
+            a, b = teams[i], teams[n - 1 - i]
+            if a and b:
+                out.append({"id": f"L{len(out) + 1}", "round": r + 1, "a": a, "b": b, "sa": None, "sb": None})
+        teams = [teams[0]] + [teams[-1]] + teams[1:-1]
+    return out
+
+
+def standings(T, ids):
+    s = T["settings"]
+    rows = {i: {"team": i, "p": 0, "w": 0, "l": 0, "sw": 0, "sl": 0} for i in ids}
+    for m in T["matches"]:
+        if m["sa"] is None:
+            continue
+        for me, got, lost in ((m["a"], m["sa"], m["sb"]), (m["b"], m["sb"], m["sa"])):
+            r = rows[me]
+            r["p"] += 1
+            r["sw"] += got
+            r["sl"] += lost
+            r["w" if got > lost else "l"] += 1
+    for r in rows.values():
+        r["diff"] = r["sw"] - r["sl"]
+        r["pts"] = s["matchWin"] * r["w"] + s["setWin"] * r["sw"] + s["setLoss"] * r["sl"]
+    order = {i: k for k, i in enumerate(ids)}
+    # tie-breaks: points, matches won, set difference, sets won, then team order
+    return sorted(rows.values(), key=lambda r: (-r["pts"], -r["w"], -r["diff"], -r["sw"], order[r["team"]]))
+
+
+def league_done(T):
+    return bool(T["matches"]) and all(m["sa"] is not None for m in T["matches"])
+
+
+def _seeds(T, ids):
+    st = standings(T, ids)
+    return tuple(r["team"] for r in st[:4]) if league_done(T) and len(st) >= 4 else None
+
+
+def playoffs(T, ids):
+    top = _seeds(T, ids) or (None,) * 4
+    res = T["playoffs"]
+
+    def node(key, label, a, b, la, lb):
+        r = res.get(key) or {}
+        sa, sb = r.get("sa"), r.get("sb")
+        win = lose = None
+        if a and b and sa is not None:
+            win, lose = (a, b) if sa > sb else (b, a)
+        return {"key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose}
+
+    q1 = node("q1", "Qualifier 1", top[0], top[1], "1st in table", "2nd in table")
+    el = node("elim", "Eliminator", top[2], top[3], "3rd in table", "4th in table")
+    q2 = node("q2", "Qualifier 2", q1["loser"], el["winner"], "Loser of Qualifier 1", "Winner of Eliminator")
+    fi = node("final", "Final", q1["winner"], q2["winner"], "Winner of Qualifier 1", "Winner of Qualifier 2")
+    return [q1, el, q2, fi]
+
+
+def _score(T, sa, sb):
+    try:
+        sa, sb = int(sa), int(sb)
+    except (TypeError, ValueError):
+        raise ValueError("Scores must be whole numbers")
+    n = T["settings"]["setsToWin"]
+    if not (0 <= min(sa, sb) < n and max(sa, sb) == n):
+        raise ValueError(f"A match is first to {n} sets: the winner has {n}, the other team fewer (for example {n}-0 or {n}-{n - 1})")
+    return sa, sb
+
+
+def set_result(T, ids, key, sa, sb):
+    sa, sb = _score(T, sa, sb)
+    if key in DEPENDS:
+        node = next(n for n in playoffs(T, ids) if n["key"] == key)
+        if not (node["a"] and node["b"]):
+            raise ValueError("The teams for this match are not decided yet")
+        old = node["winner"]
+        T["playoffs"][key] = {"sa": sa, "sb": sb}
+        if old and old != (node["a"] if sa > sb else node["b"]):  # winner changed -> later matches are no longer valid
+            for d in DEPENDS[key]:
+                T["playoffs"].pop(d, None)
+        return
+    m = next((x for x in T["matches"] if x["id"] == key), None)
+    if not m:
+        raise ValueError("No such match")
+    before = _seeds(T, ids)
+    m["sa"], m["sb"] = sa, sb
+    if _seeds(T, ids) != before:  # the top four changed -> playoff results no longer apply
+        T["playoffs"].clear()
+
+
+def clear_result(T, ids, key):
+    if key in DEPENDS:
+        T["playoffs"].pop(key, None)
+        for d in DEPENDS[key]:
+            T["playoffs"].pop(d, None)
+        return
+    m = next((x for x in T["matches"] if x["id"] == key), None)
+    if not m:
+        raise ValueError("No such match")
+    m["sa"] = m["sb"] = None
+    T["playoffs"].clear()
+
+
+def update_settings(T, **kw):
+    for k in DEFAULTS:
+        if kw.get(k) not in (None, ""):
+            try:
+                T["settings"][k] = int(kw[k])
+            except (TypeError, ValueError):
+                raise ValueError("Settings must be whole numbers")
+    if T["settings"]["setsToWin"] < 1:
+        raise ValueError("Sets to win must be at least 1")
+
+
+def view(T, ids):
+    po = playoffs(T, ids)
+    final = po[3]
+    return {"settings": T["settings"], "matches": T["matches"], "standings": standings(T, ids), "playoffs": po,
+            "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}

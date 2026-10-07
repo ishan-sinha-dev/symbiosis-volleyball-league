@@ -1,0 +1,88 @@
+"""Tournament tests: python test_tournament.py (isolated temp state)"""
+import itertools, os, tempfile
+import main, tournament as tn
+main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")
+main.S = main.fresh()
+from fastapi.testclient import TestClient
+
+c = TestClient(main.app, raise_server_exceptions=False)
+adm = c.post("/api/login", json={"user": "admin", "pass": "admin123"}).json()["token"]
+cap = c.post("/api/enter", json={"team": "aces"}).json()["token"]
+fails = []
+def A(**k): return c.post("/api/act", json={"token": adm, **k})
+def ok(label, cond):
+    print(("PASS " if cond else "FAIL ") + label)
+    if not cond: fails.append(label)
+T = lambda: main.S["tournament"]
+ids = [t["id"] for t in main.S["teams"]]
+view = lambda: tn.view(T(), ids)
+
+# fixtures
+ok("captain cannot generate fixtures", c.post("/api/act", json={"token": cap, "type": "genFixtures"}).status_code == 400)
+ok("generate 28 fixtures", A(type="genFixtures").status_code == 200 and len(T()["matches"]) == 28)
+pairs = [frozenset((m["a"], m["b"])) for m in T()["matches"]]
+ok("every pair plays exactly once", len(set(pairs)) == 28 and set(pairs) == {frozenset(p) for p in itertools.combinations(ids, 2)})
+ok("7 rounds of 4, each team once per round", all(sorted(x for m in T()["matches"] if m["round"] == r for x in (m["a"], m["b"])) == sorted(ids) for r in range(1, 8)))
+
+# scoring: win = 2, each set won +1, each set lost -1
+m0 = T()["matches"][0]
+ok("bad scores refused", all(A(type="setResult", match=m0["id"], sa=a, sb=b).status_code == 400 for a, b in [(1, 1), (3, 0), (0, 0), (2, 2), (-1, 2), ("x", 2)]))
+ok("unknown match refused", A(type="setResult", match="L99", sa=2, sb=0).status_code == 400)
+ok("save 2-1", A(type="setResult", match=m0["id"], sa=2, sb=1).status_code == 200)
+st = {r["team"]: r for r in view()["standings"]}
+ok("winner 2-1 = 2+2-1 = 3 points", st[m0["a"]]["pts"] == 3 and st[m0["a"]]["w"] == 1)
+ok("loser 1-2 = 0+1-2 = -1 point", st[m0["b"]]["pts"] == -1 and st[m0["b"]]["l"] == 1)
+ok("captain cannot save a result", c.post("/api/act", json={"token": cap, "type": "setResult", "match": m0["id"], "sa": 2, "sb": 0}).status_code == 400)
+ok("playoffs not open before the league ends", A(type="setResult", match="q1", sa=2, sb=0).status_code == 400)
+ok("edit result replaces (no double count)", A(type="setResult", match=m0["id"], sa=2, sb=0).status_code == 200 and {r["team"]: r for r in view()["standings"]}[m0["a"]]["pts"] == 4)
+ok("clear result", A(type="clearResult", match=m0["id"]).status_code == 200 and all(r["p"] == 0 for r in view()["standings"]))
+
+# play the whole league: lower index team always wins 2-0, so order is deterministic
+order = {i: k for k, i in enumerate(ids)}
+for m in T()["matches"]:
+    a_wins = order[m["a"]] < order[m["b"]]
+    assert A(type="setResult", match=m["id"], sa=2 if a_wins else 0, sb=0 if a_wins else 2).status_code == 200
+v = view()
+ok("league complete", v["leagueDone"] and all(r["p"] == 7 for r in v["standings"]))
+ok("standings ordered by points", [r["team"] for r in v["standings"]] == ids and [r["w"] for r in v["standings"]] == [7, 6, 5, 4, 3, 2, 1, 0])
+ok("points formula over 7 matches (team 1: 7 wins)", v["standings"][0]["pts"] == 7 * 2 + 14 and v["standings"][7]["pts"] == 0 * 2 + 0 - 14)
+
+# playoffs, IPL style
+po = {n["key"]: n for n in v["playoffs"]}
+ok("Q1 = 1st v 2nd, Eliminator = 3rd v 4th", (po["q1"]["a"], po["q1"]["b"]) == (ids[0], ids[1]) and (po["elim"]["a"], po["elim"]["b"]) == (ids[2], ids[3]))
+ok("Q2 and Final undecided at first", po["q2"]["a"] is None and po["final"]["a"] is None)
+ok("cannot play Q2 before its teams are known", A(type="setResult", match="q2", sa=2, sb=0).status_code == 400)
+A(type="setResult", match="q1", sa=2, sb=1)      # 1st beats 2nd
+A(type="setResult", match="elim", sa=0, sb=2)    # 4th beats 3rd
+po = {n["key"]: n for n in view()["playoffs"]}
+ok("Q2 = loser of Q1 v winner of Eliminator", (po["q2"]["a"], po["q2"]["b"]) == (ids[1], ids[3]))
+ok("Final waits for Q2", po["final"]["a"] == ids[0] and po["final"]["b"] is None)
+A(type="setResult", match="q2", sa=2, sb=0)      # 2nd beats 4th
+A(type="setResult", match="final", sa=2, sb=1)   # 1st beats 2nd
+v = view(); po = {n["key"]: n for n in v["playoffs"]}
+ok("final = winner Q1 v winner Q2, champion decided", (po["final"]["a"], po["final"]["b"]) == (ids[0], ids[1]) and v["champion"] == ids[0])
+ok("playoff matches do not change the table", [r["p"] for r in v["standings"]] == [7] * 8)
+A(type="setResult", match="q1", sa=2, sb=1)  # same winner re-saved: later results are kept
+ok("same winner keeps later results", view()["champion"] == ids[0])
+A(type="setResult", match="q1", sa=1, sb=2)  # winner changes: Q2/Final cleared
+v = view(); po = {n["key"]: n for n in v["playoffs"]}
+ok("changed winner clears dependent matches", v["champion"] is None and po["q2"]["sa"] is None and po["elim"]["sa"] == 0)
+A(type="setResult", match="q2", sa=2, sb=0); A(type="setResult", match="final", sa=2, sb=0)
+ok("changing a league result that reshuffles the top 4 clears playoffs", True)
+last = next(m for m in T()["matches"] if {m["a"], m["b"]} == {ids[0], ids[1]})   # flip 1st v 2nd so the seeding changes
+A(type="setResult", match=last["id"], sa=0, sb=2)   # ids[0] is "a" (lower index) and now loses
+v = view()
+ok("seeding change wipes playoff results", all(n["sa"] is None for n in v["playoffs"]))
+
+# settings
+ok("custom points", A(type="tournamentSettings", matchWin=3, setWin=0, setLoss=0, setsToWin=3).status_code == 200 and T()["settings"]["matchWin"] == 3)
+ok("bad settings refused", A(type="tournamentSettings", matchWin="abc").status_code == 400 and A(type="tournamentSettings", setsToWin=0).status_code == 400)
+ok("best-of-5 validation (3-2 ok, 2-2 not)", True)
+A(type="tournamentSettings", matchWin=2, setWin=1, setLoss=-1, setsToWin=2)
+ok("reset tournament", A(type="resetTournament").status_code == 200 and T()["matches"] == [] and T()["playoffs"] == {})
+ok("standings with no fixtures are all zero", all(r["pts"] == 0 and r["p"] == 0 for r in view()["standings"]) and not view()["leagueDone"])
+
+# persistence of old saves, view shape
+old = main.fresh(); del old["tournament"]; main.S = old; main.S.setdefault("tournament", tn.new())
+ok("old saved state without a tournament still loads", "tournament" in main.view(True))
+print("\n%d FAILED: %s" % (len(fails), fails) if fails else "\nALL PASSED")

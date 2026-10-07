@@ -19,6 +19,14 @@ The official player-auction web app for the **Symbiosis Volleyball League**, des
 - **Teams tab.** Each team's captain, purse left, amount spent and squad with the price paid for each player. Admin can release a player (price is refunded).
 - **Admin tab.** Import players from CSV, add or delete players, edit team names, captains, passwords and purses, edit bid rules, reset the auction.
 
+## Tournament
+
+A **Tournament** tab (visible to everyone, editable only by the admin) covers the whole league:
+- **Standings:** live table with played, won, lost, sets won/lost, set difference and points. Scoring: 2 points per match won, +1 per set won, -1 per set lost (editable). Ties: matches won, set difference, sets won.
+- **Fixtures & results:** one-click single round robin (28 matches, 7 rounds for 8 teams); the admin enters each match as sets won (first to 2 by default).
+- **Qualifier graph:** top 4 qualify, IPL style: Qualifier 1 (1st v 2nd), Eliminator (3rd v 4th), Qualifier 2 (loser of Q1 v winner of Eliminator), Final. Drawn as a graph that fills in as results are entered; the champion is shown when the Final is done.
+- **Format:** the rules above, written out from the current settings. Logic lives in `tournament.py`, tests in `test_tournament.py`.
+
 ## Run it
 
 Requirements: Python 3.10+, Node 18+.

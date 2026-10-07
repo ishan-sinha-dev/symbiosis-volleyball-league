@@ -1,5 +1,6 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
 import asyncio, csv, io, json, os, re, secrets, time
+import tournament as tn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -16,7 +17,7 @@ HIDDEN = re.compile(r"email|phone|mobile|contact|timestamp|whatsapp|consent", re
 
 
 def fresh():
-    return {"admin": os.environ.get("ADMIN_PASSWORD", "admin123"), "tokens": {}, "players": [], "current": None, "log": [],
+    return {"admin": os.environ.get("ADMIN_PASSWORD", "admin123"), "tournament": tn.new(), "tokens": {}, "players": [], "current": None, "log": [],
             # tiers: [bid below this, increment]; None = no limit
             "settings": {"base": 20000, "maxSquad": 0, "tiers": [[100000, 20000], [300000, 35000], [None, 50000]]},
             "teams": [{"id": slug(n), "name": n, "captain": c, "purse": PURSE} for n, c in TEAMS]}
@@ -53,6 +54,7 @@ def save():
 
 
 S = load() or fresh()
+S.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
 
 
 def inc(b):
@@ -167,7 +169,8 @@ def view(admin):
         teams.append(d)
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
     return {"settings": S["settings"], "players": S["players"], "log": S["log"][-30:], "teams": teams,
-            "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt}}
+            "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt},
+            "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]])}
 
 
 clients = set()  # (asyncio.Queue, is_admin)
@@ -307,6 +310,25 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament"):
+        T, ids = S["tournament"], [x["id"] for x in S["teams"]]
+        try:
+            if t == "genFixtures":
+                T["matches"], T["playoffs"] = tn.fixtures(ids), {}
+                return f"Created {len(T['matches'])} fixtures"
+            if t == "resetTournament":
+                T["matches"], T["playoffs"] = [], {}
+                return "Tournament reset"
+            if t == "tournamentSettings":
+                tn.update_settings(T, **{k: b.get(k) for k in tn.DEFAULTS})
+                return "Tournament settings saved"
+            if t == "setResult":
+                tn.set_result(T, ids, b.get("match"), b.get("sa"), b.get("sb"))
+                return "Result saved"
+            tn.clear_result(T, ids, b.get("match"))
+            return "Result cleared"
+        except ValueError as e:
+            fail(str(e))
     elif t == "resetAll":
         for p in S["players"]:
             p.update(status="pool", team=None, price=0)

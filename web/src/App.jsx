@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -129,7 +129,7 @@ export default function App() {
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
   const P = { s, act, admin, me, col }
   const goAuction = () => { setTab('auction'); window.scrollTo(0, 0) }
-  const tabs = ['auction', 'players', 'teams', ...(admin ? ['admin'] : [])]
+  const tabs = ['auction', 'players', 'teams', 'tournament', ...(admin ? ['admin'] : [])]
   const sold = flash && /^SOLD/.test(flash) && flash.match(/^SOLD: (.+) to (.+) for (.+)$/)
 
   return (
@@ -145,6 +145,7 @@ export default function App() {
         {tab === 'auction' && <Auction {...P} />}
         {tab === 'players' && <Players {...P} goAuction={goAuction} />}
         {tab === 'teams' && <Teams {...P} />}
+        {tab === 'tournament' && <Tournament {...P} />}
         {tab === 'admin' && <Admin {...P} />}
       </main>
       <Dialog />
@@ -331,6 +332,151 @@ function Teams({ s, admin, act, col }) {
         )
       })}
     </div>
+  )
+}
+
+// ---------------- Tournament: standings, fixtures, playoff graph, format ----------------
+const inrPts = n => (n > 0 ? '+' : '') + n
+
+function ScoreEntry({ k, a, b, sa, sb, act }) {
+  const [x, setX] = useState(sa ?? ''), [y, setY] = useState(sb ?? '')
+  useEffect(() => { setX(sa ?? ''); setY(sb ?? '') }, [sa, sb])
+  return (
+    <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
+      <input type="number" min="0" className="score" value={x} onChange={e => setX(e.target.value)} aria-label={a + ' sets'} />
+      <span>-</span>
+      <input type="number" min="0" className="score" value={y} onChange={e => setY(e.target.value)} aria-label={b + ' sets'} />
+      <button className="pri" disabled={x === '' || y === ''} onClick={() => act({ type: 'setResult', match: k, sa: +x, sb: +y })}>Save</button>
+      {sa != null && <button onClick={() => act({ type: 'clearResult', match: k })}>Clear</button>}
+    </div>
+  )
+}
+
+function Tournament({ s, act, admin }) {
+  const [view, setView] = useState('standings')
+  const T = s.tournament, st = T.settings, tm = id => s.teams.find(t => t.id === id)
+  const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
+  const played = T.matches.filter(m => m.sa != null).length
+  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['playoffs', 'Qualifier graph'], ['format', 'Format']]
+  return (
+    <>
+      <div className="row" style={{ marginBottom: 14 }}>
+        {subs.map(([k, l]) => <button key={k} className={view === k ? 'pri' : ''} onClick={() => setView(k)}>{l}</button>)}
+        <span className="mut">{T.matches.length ? `${played}/${T.matches.length} league matches played` : 'League not scheduled yet'}</span>
+      </div>
+
+      {view === 'standings' && (
+        <div className="card">
+          {!T.matches.length && <p className="mut">{admin ? 'Create the fixtures in the "Fixtures & results" tab to start the table.' : 'The league has not been scheduled yet.'}</p>}
+          <div style={{ overflowX: "auto" }}><table className="std"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>Sets W</th><th>Sets L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
+            {T.standings.map((r, i) => (
+              <tr key={r.team} className={i < 4 ? 'qual' : ''}>
+                <td>{i + 1}</td><td><Name id={r.team} /></td><td>{r.p}</td><td>{r.w}</td><td>{r.l}</td><td>{r.sw}</td><td>{r.sl}</td><td>{inrPts(r.diff)}</td><td><b>{r.pts}</b></td>
+              </tr>
+            ))}
+          </tbody></table></div>
+          <p className="mut" style={{ marginTop: 10 }}>Highlighted teams (top 4) qualify for the playoffs. Points: {st.matchWin} per match won, {inrPts(st.setWin)} per set won, {inrPts(st.setLoss)} per set lost. Ties are broken by matches won, then set difference, then sets won.</p>
+        </div>
+      )}
+
+      {view === 'fixtures' && (
+        <>
+          {admin && (
+            <div className="row" style={{ marginBottom: 12 }}>
+              <button className="pri" onClick={async () => { if (!T.matches.length || await ask('Recreate all fixtures? Every saved result will be lost.')) act({ type: 'genFixtures' }) }}>{T.matches.length ? 'Recreate fixtures' : 'Create round-robin fixtures'}</button>
+              {T.matches.length > 0 && <button className="bad" onClick={async () => { if (await ask('Reset the whole tournament (fixtures, results and playoffs)?')) act({ type: 'resetTournament' }) }}>Reset tournament</button>}
+            </div>
+          )}
+          {!T.matches.length && <div className="card mut">No fixtures yet.</div>}
+          {Array.from({ length: T.rounds }, (_, r) => r + 1).map(r => (
+            <div key={r}>
+              <h3>Round {r}</h3>
+              <div className="grid">
+                {T.matches.filter(m => m.round === r).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} />)}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      {view === 'playoffs' && <Bracket T={T} Name={Name} admin={admin} act={act} tm={tm} />}
+
+      {view === 'format' && (
+        <div className="card">
+          <h3 style={{ marginTop: 0 }}>Tournament format</h3>
+          <ol className="fmt">
+            <li><b>League stage.</b> Single round robin: all {s.teams.length} teams play each other once ({s.teams.length * (s.teams.length - 1) / 2} matches in {s.teams.length - 1} rounds). Each match is first to {st.setsToWin} sets.</li>
+            <li><b>Points.</b> {st.matchWin} points for winning a match, {inrPts(st.setWin)} for every set won and {inrPts(st.setLoss)} for every set lost (so points can go below zero). Example: a {st.setsToWin}-0 win earns {st.matchWin + st.setWin * st.setsToWin} points and the loser gets {inrPts(st.setLoss * st.setsToWin)}.</li>
+            <li><b>Table order.</b> Points, then matches won, then set difference, then sets won.</li>
+            <li><b>Playoffs: the top 4 qualify.</b> Qualifier 1: 1st v 2nd. Eliminator: 3rd v 4th. Qualifier 2: loser of Qualifier 1 v winner of the Eliminator. Final: winner of Qualifier 1 v winner of Qualifier 2.</li>
+            <li><b>Second chance.</b> The top two teams get two lives: losing Qualifier 1 still leaves Qualifier 2. The loser of the Eliminator and of Qualifier 2 are out.</li>
+          </ol>
+          {admin && <TournamentSettings st={st} act={act} />}
+        </div>
+      )}
+    </>
+  )
+}
+
+function MatchCard({ m, Name, admin, act }) {
+  const done = m.sa != null
+  return (
+    <div className="card match">
+      <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : '-'}</b></div>
+      <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : '-'}</b></div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'} · {m.id}</div>
+      {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
+    </div>
+  )
+}
+
+function TournamentSettings({ st, act }) {
+  const [f, setF] = useState(st)
+  useEffect(() => setF(st), [st])
+  const field = (k, label) => <label className="mut" style={{ display: 'grid', gap: 4 }}>{label}<input type="number" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} style={{ width: 120 }} /></label>
+  return (
+    <div style={{ marginTop: 16 }}>
+      <b>Admin: scoring rules</b>
+      <div className="row" style={{ margin: '10px 0' }}>
+        {field('matchWin', 'Points per match win')}{field('setWin', 'Points per set won')}{field('setLoss', 'Points per set lost (negative)')}{field('setsToWin', 'Sets to win a match')}
+      </div>
+      <button className="pri" onClick={() => act({ type: 'tournamentSettings', ...f })}>Save rules</button>
+      <p className="mut">Changing the rules recalculates the table straight away. Saved results that no longer fit "sets to win" stay as they are until you edit them.</p>
+    </div>
+  )
+}
+
+// Qualifier graph: Q1 and Eliminator -> Qualifier 2 -> Final, drawn with SVG connectors
+function Bracket({ T, Name, admin, act, tm }) {
+  const po = Object.fromEntries(T.playoffs.map(n => [n.key, n]))
+  const W = 250, H = admin ? 196 : 118, Y2 = H + 60, YF = Y2 / 2, CH = Y2 + H + 10   // node size, row of the lower matches, final row, canvas height
+  const pos = { q1: [0, 0], elim: [0, Y2], q2: [330, Y2], final: [660, YF] }
+  const line = (d, dash) => <path d={d} fill="none" stroke="var(--acc)" strokeWidth="2" strokeDasharray={dash ? '6 5' : undefined} opacity=".75" />
+  const champ = T.champion && tm(T.champion)
+  return (
+    <>
+      {champ && <div className="card" style={{ textAlign: 'center', marginBottom: 14, borderColor: 'var(--acc)' }}><div className="mut">🏆 CHAMPIONS</div><h2 style={{ margin: '6px 0' }}><TeamMark t={champ} size={44} /> {champ.name}</h2></div>}
+      {!T.leagueDone && <div className="card mut" style={{ marginBottom: 14 }}>The playoff teams are decided when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played). Until then the graph shows the places each slot is waiting for.</div>}
+      <div className="bracketwrap">
+        <div className="bracket" style={{ width: 910, height: CH }}>
+          <svg width="910" height={CH} style={{ position: 'absolute', inset: 0 }}>
+            {line(`M${W},${H / 2} H610 V${YF + H / 2} H660`)}
+            {line(`M${W / 2},${H} V${H + 30} H455 V${Y2}`, true)}
+            {line(`M${W},${Y2 + H / 2} H330`)}
+            {line(`M${330 + W},${Y2 + H / 2} H620 V${YF + H / 2}`)}
+          </svg>
+          {T.playoffs.map(n => (
+            <div key={n.key} className={'bnode' + (n.key === 'final' ? ' final' : '')} style={{ left: pos[n.key][0], top: pos[n.key][1], width: W, height: H }}>
+              <div className="blabel">{n.label}</div>
+              <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
+              <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
+              {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="mut" style={{ marginTop: 10 }}>Solid lines: winners move on. Dashed line: the loser of Qualifier 1 gets a second chance in Qualifier 2.</p>
+    </>
   )
 }
 

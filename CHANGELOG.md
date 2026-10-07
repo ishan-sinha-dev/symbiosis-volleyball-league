@@ -24,5 +24,8 @@ Designed and built by Ishan Sinha (Batch 23-27).
 - Input validation (bad numbers, corrupt uploads), captains rejected on every admin action.
 - Credit footer, LICENSE (all rights reserved), CODEOWNERS, signed commits and signed tag.
 
+## Tournament module
+- Standings table, round-robin fixtures and results, IPL-style qualifier graph (top 4) and a format page. Points: 2 per match win, +1 per set won, -1 per set lost (editable).
+
 ## Next
 Deploy on Render with the auction state stored in Supabase.
