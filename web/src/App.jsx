@@ -659,17 +659,20 @@ function Schedule({ T, Name, admin, act, tm }) {
   )
 }
 
-// Player of the match: shown to everyone, written by the admin (suggestions: the two squads and captains, but any name can be typed)
+// Player of the match: shown to everyone, picked by the admin from the two squads (captain + every player bought) of the teams in that match
 function PotmEntry({ k, a, b, value, s, act }) {
-  const [v, setV] = useState(value || '')
-  useEffect(() => setV(value || ''), [value])
-  const names = [...new Set([...s.players.filter(p => p.team === a || p.team === b).map(p => p.name), ...s.teams.filter(t => t.id === a || t.id === b).map(t => t.captain)])]
-  const id = 'potm-' + k
+  const groups = [a, b].map(id => {
+    const t = s.teams.find(x => x.id === id)
+    return t && { team: t.name, names: [...new Set([t.captain, ...s.players.filter(p => p.team === id).map(p => p.name)])] }
+  }).filter(Boolean)
+  const known = groups.some(g => g.names.includes(value))
   return (
     <div className="row" style={{ marginTop: 8 }}>
-      <input list={id} placeholder="⭐ Player of the match" value={v} onChange={e => setV(e.target.value)} style={{ flex: 1, minWidth: 0 }} maxLength={60} />
-      <datalist id={id}>{names.map(n => <option key={n} value={n} />)}</datalist>
-      <button disabled={v.trim() === (value || '')} onClick={() => act({ type: 'setPotm', match: k, name: v })}>Save</button>
+      <select value={value || ''} onChange={e => act({ type: 'setPotm', match: k, name: e.target.value })} style={{ flex: 1, minWidth: 0 }} aria-label="Player of the match">
+        <option value="">⭐ Player of the match…</option>
+        {value && !known && <option value={value}>{value}</option>}
+        {groups.map(g => <optgroup key={g.team} label={g.team}>{g.names.map(n => <option key={n} value={n}>{n}</option>)}</optgroup>)}
+      </select>
     </div>
   )
 }

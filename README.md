@@ -64,7 +64,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 - **Standings:** live table with played, won, lost, sets won and lost, set difference and points. Default scoring: **2 points per match won, +1 per set won, −1 per set lost** (editable). Ties are broken by matches won, then set difference, then sets won.
 - **Fixtures & results:** one click creates a single round robin (every team plays every other team once: 28 matches in 7 rounds for 8 teams). The admin enters each match as sets won. League matches are best of 3, sets to 15.
 - **Qualifier graph:** the top 4 qualify, IPL style: Qualifier 1 (1st v 2nd), Eliminator (3rd v 4th), Qualifier 2 (loser of Qualifier 1 v winner of the Eliminator), Final. Knockout sets are to 25: Qualifier 1, Qualifier 2 and the Final are best of 5, the Eliminator best of 3. The graph fills in as results are entered and names the champion. All formats are editable.
-- **Player of the match:** the admin writes a name on any match (league or knockout), with the two squads and captains offered as suggestions. It shows for everyone on the match card, in the schedule and on the qualifier graph.
+- **Player of the match:** the admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match; it saves as soon as it is chosen. It shows for everyone on the match card, in the schedule and on the qualifier graph.
 - **Format:** the rules above written out from the current settings.
 - **Schedule:** date, time and court for every match, grouped by day for everyone.
   - **Auto-fill:** first match time, minutes per match and matches per day for the league, plus an optional separate day and gaps for the knockouts.
