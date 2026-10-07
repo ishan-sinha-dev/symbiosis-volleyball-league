@@ -474,7 +474,7 @@ function Tournament({ s, act, admin }) {
   const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
   const played = T.matches.filter(m => m.sa != null).length
   const fixDays = [...new Set(T.matches.map(m => (T.schedule[m.id]?.when || '').slice(0, 10)))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y))
-  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['format', 'Format']]
+  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['potm', '⭐ Player of the match'], ['format', 'Format']]
   return (
     <>
       <div className="row" style={{ marginBottom: 14 }}>
@@ -515,6 +515,8 @@ function Tournament({ s, act, admin }) {
           ))}
         </>
       )}
+
+      {view === 'potm' && <PotmBoard T={T} s={s} Name={Name} />}
 
       {view === 'schedule' && <Schedule T={T} Name={Name} admin={admin} act={act} tm={tm} />}
 
@@ -660,6 +662,47 @@ function Schedule({ T, Name, admin, act, tm }) {
 }
 
 // Player of the match: shown to everyone, picked by the admin from the two squads (captain + every player bought) of the teams in that match
+// Player of the match leaderboard: awards per player, most first
+function PotmBoard({ T, s, Name }) {
+  const rows = {}
+  Object.entries(T.potm).forEach(([key, name]) => {
+    const lg = T.matches.find(m => m.id === key), ko = T.playoffs.find(n => n.key === key)
+    const m = lg || ko
+    if (!m) return
+    const teamId = [m.a, m.b].find(id => id && (s.players.some(p => p.team === id && p.name === name) || s.teams.find(t => t.id === id)?.captain === name))
+    const r = rows[name] ||= { name, team: teamId, matches: [], order: 0 }
+    r.team = r.team || teamId
+    r.matches.push(lg ? { label: 'Match ' + lg.no, o: lg.no } : { label: ko.label, o: 100 + T.playoffs.indexOf(ko) })
+  })
+  const list = Object.values(rows).sort((x, y) => y.matches.length - x.matches.length || Math.min(...x.matches.map(a => a.o)) - Math.min(...y.matches.map(a => a.o)) || x.name.localeCompare(y.name))
+  const total = list.reduce((n, r) => n + r.matches.length, 0)
+  const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1
+  if (!list.length) return <div className="card mut">No player of the match has been chosen yet. It appears here as the admin picks one for each match.</div>
+  let rank = 0
+  return (
+    <div className="card">
+      <p className="mut" style={{ marginTop: 0 }}>{total} award{total === 1 ? '' : 's'} so far across {list.length} player{list.length === 1 ? '' : 's'}. Players with the same number of awards share a place; the earlier winner is listed first.</p>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="std potmtable"><thead><tr><th>#</th><th>Player</th><th>Team</th><th>Awards</th><th>Matches</th></tr></thead><tbody>
+          {list.map((r, i) => {
+            if (i === 0 || r.matches.length !== list[i - 1].matches.length) rank = i
+            const pl = s.players.find(p => p.name === r.name), t = s.teams.find(x => x.id === r.team)
+            return (
+              <tr key={r.name}>
+                <td>{medal(rank)}</td>
+                <td><span className="tname">{pl ? <PlayerMark p={pl} cls="sm" /> : <Avatar name={r.name} cls="sm" size={28} />} <b>{r.name}</b></span></td>
+                <td>{t ? <Name id={t.id} /> : <span className="mut">-</span>}</td>
+                <td><b style={{ color: 'var(--acc)', fontSize: 18 }}>{r.matches.length}</b></td>
+                <td style={{ textAlign: 'left' }}>{r.matches.sort((a, b) => a.o - b.o).map(m => <span key={m.label} className="pill" style={{ marginRight: 4 }}>{m.label}</span>)}</td>
+              </tr>
+            )
+          })}
+        </tbody></table>
+      </div>
+    </div>
+  )
+}
+
 function PotmEntry({ k, a, b, value, s, act }) {
   const groups = [a, b].map(id => {
     const t = s.teams.find(x => x.id === id)

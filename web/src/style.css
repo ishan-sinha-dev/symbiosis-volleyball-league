@@ -189,3 +189,5 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 
 .potm { margin-top:8px; padding:5px 10px; border-radius:8px; background:rgba(255,183,3,.12); border:1px solid rgba(255,183,3,.4); font-size:13px }
 .potm b { color:var(--acc) }
+
+.potmtable td:nth-child(2) { text-align:left } .potmtable .avatar.sm { width:28px; height:28px; font-size:11px }
