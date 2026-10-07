@@ -1,5 +1,5 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
-import asyncio, csv, io, json, os, re, secrets, time
+import asyncio, copy, csv, io, json, os, re, secrets, threading, time
 import tournament as tn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
@@ -193,7 +193,9 @@ def view(admin):
     return {"settings": S["settings"], "players": S["players"], "log": S["log"][-30:], "teams": teams,
             "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt},
             "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]]),
-            "storage": {"kind": "supabase" if SB_URL else "file", "error": SAVE_ERROR} if admin else None}
+            "storage": {"kind": "supabase" if SB_URL else "file", "error": SAVE_ERROR} if admin else None,
+            "undo": {"label": HIST[-1][0] if HIST else None, "redo": REDO[-1][0] if REDO else None} if admin else None,
+            "logCount": len(S["log"])}
 
 
 clients = set()  # (asyncio.Queue, is_admin)
@@ -439,17 +441,56 @@ async def events(token: str):
     return StreamingResponse(gen(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
 
 
+# ---- undo / redo: every admin change keeps a snapshot of the auction + tournament, so the last change can always be taken back ----
+LOCK = threading.Lock()
+HIST, REDO = [], []  # [(label, snapshot)], newest last; kept in memory (up to 50 steps), cleared if the server restarts
+KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
+LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
+          "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
+          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "settings": "settings change", "resetAll": "auction reset",
+          "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
+          "resetTournament": "tournament reset", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
+          "swapSchedule": "match swap", "pullForward": "matches pulled forward"}
+
+
+def snap():
+    return {k: copy.deepcopy(v) for k, v in S.items() if k not in KEEP}
+
+
+def restore(s):
+    for k, v in s.items():
+        S[k] = copy.deepcopy(v)
+
+
 @app.post("/api/act")
 def do(b: dict):
     a = who(b.get("token"))
-    try:
-        msg = act(a["role"], a.get("id"), b)
-    except HTTPException:
-        raise
-    except Exception:  # bad numbers, corrupt uploads, missing fields
-        fail("Invalid input")
-    save()
-    push()
+    t = b.get("type")
+    with LOCK:  # one change at a time, so a snapshot always matches the state it was taken from
+        if t in ("undoLast", "redoLast"):
+            if a["role"] != "admin":
+                fail("Admin only")
+            src, dst = (HIST, REDO) if t == "undoLast" else (REDO, HIST)
+            if not src:
+                fail("Nothing to undo" if t == "undoLast" else "Nothing to redo")
+            label, s = src.pop()
+            dst.append((label, snap()))
+            restore(s)
+            msg = ("Undid: " if t == "undoLast" else "Redid: ") + label
+        else:
+            before = snap() if a["role"] == "admin" else None
+            try:
+                msg = act(a["role"], a.get("id"), b)
+            except HTTPException:
+                raise
+            except Exception:  # bad numbers, corrupt uploads, missing fields
+                fail("Invalid input")
+            if before is not None:
+                HIST.append((LABELS.get(t, t), before))
+                del HIST[:-50]
+                REDO.clear()
+        save()
+        push()
     return {"msg": msg} if msg else {}
 
 

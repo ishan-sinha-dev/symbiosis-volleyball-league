@@ -127,3 +127,7 @@ input.score { width:56px; text-align:center }
 .fgrid + .hint { margin-top:2px }
 .fld > span { min-height:2.6em; display:flex; align-items:flex-end }
 .fgrid.one .fld > span { min-height:0 }
+
+button.undo { border-color:var(--acc); padding:7px 12px }
+.ulabel { color:var(--mut); max-width:180px; display:inline-block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:bottom }
+@media (max-width:640px) { .ulabel { display:none } }

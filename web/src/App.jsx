@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -108,8 +108,8 @@ export default function App() {
     const es = new EventSource('/api/events?token=' + auth.token)
     es.onmessage = e => {
       const d = JSON.parse(e.data), l = d.log[d.log.length - 1]
-      if (l && lastLog.current !== null && l.t !== lastLog.current && /^(SOLD|UNSOLD)/.test(l.m)) setFlash(l.m)
-      lastLog.current = l ? l.t : 0
+      if (l && lastLog.current !== null && d.logCount > lastLog.current && /^(SOLD|UNSOLD)/.test(l.m)) setFlash(l.m)  // only a NEW entry, never an old one brought back by undo
+      lastLog.current = d.logCount
       setS(d)
     }
     es.onerror = () => es.readyState === 2 && logout()
@@ -136,6 +136,12 @@ export default function App() {
     <>
       <header>
         <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1>
+        {admin && s.undo && (
+          <>
+            <button className="undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}>↶ Undo<span className="ulabel">{s.undo.label ? ': ' + s.undo.label : ''}</span></button>
+            <button className="undo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}>↷ Redo</button>
+          </>
+        )}
         <span className="chip">{admin ? '🎙️ Admin' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
         <button onClick={logout}>Logout</button>
       </header>
