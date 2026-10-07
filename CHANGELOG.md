@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Login screen adapts to the team count:** teams are arranged in tapering rows of up to 4 for any number of teams.
 - **Add / remove teams:** the admin can add a team with its captain or remove one from Admin → Teams. A removed team's players go back to the pool. Locked while fixtures exist (reset the tournament first).
 - **Player of the match:** the admin picks one per match from a dropdown of the two squads, shown to everyone, with a leaderboard of awards.
 - **Bid history:** every bid is kept with its team, amount and time. The stage lists the live bids; after a sale or UNSOLD a **Bid history** button on the player card shows the full list with the winning bid marked.

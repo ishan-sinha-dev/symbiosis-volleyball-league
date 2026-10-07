@@ -72,6 +72,15 @@ const ICONS = {
   eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 }
 
+// rows of at most 4 teams that taper down like a triangle, for any number of teams (8 -> 4,3,1)
+function loginRows(teams) {
+  const n = teams.length, sizes = []
+  if (n === 8) sizes.push(4, 3, 1)
+  else { const r = Math.ceil(n / 4); for (let i = 0; i < r; i++) sizes.push(Math.floor(n / r) + (i < n % r ? 1 : 0)) }
+  let at = 0
+  return sizes.map(k => teams.slice(at, at += k))
+}
+
 function Login({ onLogin }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
   useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
@@ -88,7 +97,7 @@ function Login({ onLogin }) {
       {!teams.length && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
       {signing && <div className="inlineload"><Ball size={28} /> Signing in…</div>}
       <div className="tri">
-        {(teams.length === 8 ? [teams.slice(0, 4), teams.slice(4, 7), teams.slice(7)] : [teams]).map((row, i) => (
+        {loginRows(teams).map((row, i) => (
           <div className="trow" key={i}>
             {row.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
           </div>
