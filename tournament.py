@@ -222,6 +222,46 @@ def swap_schedule(T, a, b):
         T["schedule"][b] = sa
 
 
+def pull_forward(T, date, count, gap, until, close_gap=True):
+    """Day finished early? Move the next unplayed league matches from later days into the spare time at the end of `date`.
+    Slots follow the last match of that day, `gap` minutes apart, and every moved match must end by `until`.
+    close_gap: the matches left on the day they came from move up so that day starts at its usual time again."""
+    try:
+        end = datetime.datetime.strptime(f"{date}T{until}", FORMAT)
+        count, gap = int(count), int(gap)
+    except (TypeError, ValueError):
+        raise ValueError("Enter the day, how many matches, minutes between matches and the time the day ends")
+    if not (1 <= count <= 50 and 1 <= gap <= 600):
+        raise ValueError("How many matches must be 1-50 and minutes between matches 1-600")
+    sched = T["schedule"]
+    today = [v["when"] for v in sched.values() if v.get("when", "").startswith(date)]
+    if not today:
+        raise ValueError("That day has no scheduled matches yet")
+    step = datetime.timedelta(minutes=gap)
+    cursor = datetime.datetime.strptime(max(today), FORMAT) + step
+    played = {m["id"] for m in T["matches"] if m["sa"] is not None}
+    later = sorted((v["when"], k) for k, v in sched.items() if k not in DEPENDS and k not in played and v.get("when") and v["when"][:10] > date)
+    moved = []
+    for when, k in later[:count]:
+        if cursor + step > end:
+            break
+        moved.append((when, k))
+        sched[k] = {"when": cursor.strftime(FORMAT), "court": sched[k].get("court", "")}
+        cursor += step
+    if not moved:
+        raise ValueError(f"No time left on that day: the last match is at {max(today)[11:]} and the day ends at {until}")
+    if close_gap:
+        keys = {k for _, k in moved}
+        for day in {w[:10] for w, _ in moved}:
+            gone = [w for w, k in moved if w[:10] == day]
+            rest = [(v["when"], k) for k, v in sched.items() if k not in DEPENDS and k not in keys and v.get("when", "").startswith(day)]
+            if rest and min(r[0] for r in rest) > max(gone):  # only when the moved matches were the first ones of that day
+                delta = datetime.datetime.strptime(min(r[0] for r in rest), FORMAT) - datetime.datetime.strptime(min(gone), FORMAT)
+                for _, k in rest:
+                    sched[k]["when"] = (datetime.datetime.strptime(sched[k]["when"], FORMAT) - delta).strftime(FORMAT)
+    return len(moved), moved[0][1], cursor
+
+
 def update_settings(T, **kw):
     try:
         for k in DEFAULTS:

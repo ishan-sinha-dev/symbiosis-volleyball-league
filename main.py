@@ -333,7 +333,7 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
@@ -349,6 +349,9 @@ def act(role, me, b):
             if t == "shiftSchedule":
                 n = tn.shift_schedule(T, b.get("match"), b.get("minutes"), bool(b.get("cascade")))
                 return f"Moved {n} match{'es' if n != 1 else ''}"
+            if t == "pullForward":
+                n, _, cur_end = tn.pull_forward(T, b.get("date"), b.get("count"), b.get("gap"), b.get("until"), b.get("closeGap", True) is not False)
+                return f"Moved {n} match{'es' if n != 1 else ''} into {cur_end.day} {cur_end.strftime('%b')}, finishing about {cur_end.strftime('%H:%M')}"
             if t == "swapSchedule":
                 tn.swap_schedule(T, b.get("match"), b.get("other"))
                 return "Matches swapped"

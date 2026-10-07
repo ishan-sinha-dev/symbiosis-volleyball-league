@@ -135,6 +135,24 @@ ok("knockout gaps can differ per match", A(type="autoSchedule", date="2026-10-08
 ok("two gaps refused", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": "100,65"}).status_code == 400)
 A(type="resetTournament")
 
+# pulling the next day's matches into spare time on the 8th
+A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=7, playoffs={"date": "2026-10-11", "time": "16:00", "gap": 45})
+ms = T()["matches"]; W = lambda k: T()["schedule"][k]["when"]
+ok("captain cannot pull matches forward", c.post("/api/act", json={"token": cap, "type": "pullForward", "date": "2026-10-08", "count": 3, "gap": 24, "until": "21:00"}).status_code == 400)
+ok("no spare time when the day is full", A(type="pullForward", date="2026-10-08", count=3, gap=24, until="19:30").status_code == 400)
+ok("a day with no matches is refused", A(type="pullForward", date="2026-10-20", count=3, gap=24, until="21:00").status_code == 400)
+ok("bad input refused", all(A(type="pullForward", **kw).status_code == 400 for kw in [dict(date="", count=3, gap=24, until="21:00"), dict(date="2026-10-08", count=0, gap=24, until="21:00"), dict(date="2026-10-08", count="x", gap=24, until="21:00"), dict(date="2026-10-08", count=3, gap=24, until="late")]))
+ok("day 1 had 7 matches, last at 19:24", W(ms[6]["id"]) == "2026-10-08T19:24" and W(ms[7]["id"]) == "2026-10-09T17:00")
+r = A(type="pullForward", date="2026-10-08", count=10, gap=24, until="21:00")
+ok("pulled only the 3 that fit before 21:00", r.status_code == 200 and r.json()["msg"].startswith("Moved 3 matches") and [W(ms[i]["id"]) for i in (7, 8, 9)] == ["2026-10-08T19:48", "2026-10-08T20:12", "2026-10-08T20:36"])
+ok("the rest of day 2 starts at 17:00 again", [W(ms[i]["id"]) for i in (10, 13)] == ["2026-10-09T17:00", "2026-10-09T18:12"])
+ok("day 3 and the knockouts are untouched", W(ms[14]["id"]) == "2026-10-10T17:00" and W("q1") == "2026-10-11T16:00")
+ok("nothing more fits on the 8th", A(type="pullForward", date="2026-10-08", count=1, gap=24, until="21:00").status_code == 400)
+A(type="setResult", match=ms[10]["id"], sa=2, sb=0)  # a played match is never moved
+A(type="pullForward", date="2026-10-09", count=2, gap=24, until="22:00")
+ok("played matches stay put", W(ms[10]["id"]) == "2026-10-09T17:00")
+A(type="resetTournament")
+
 # moving matches
 A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
 ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]

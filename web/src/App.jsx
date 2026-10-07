@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -475,6 +475,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
 }
 
 function Schedule({ T, Name, admin, act, tm }) {
+  const [pf, setPf] = useState({ date: '', count: 3, gap: 24, until: '21:00', closeGap: true })
   const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true, pDate: '', pTime: '16:00', pGap: '100,65,100' })
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
@@ -482,6 +483,7 @@ function Schedule({ T, Name, admin, act, tm }) {
   ].map(i => ({ ...i, ...(T.schedule[i.key] || {}) }))
   const nm = (id, label) => (id ? tm(id).name : label)
   const all = items.map(i => ({ key: i.key, when: i.when, text: `${i.title}: ${nm(i.a, i.aLabel)} v ${nm(i.b, i.bLabel)}` }))
+  const leagueDays = [...new Set(items.filter(i => i.when && /^L/.test(i.key)).map(i => i.when.slice(0, 10)))].sort()
   const dated = items.filter(i => i.when).sort((x, y) => x.when.localeCompare(y.when))
   const days = [...new Set(dated.map(i => i.when.slice(0, 10)))]
   const open = items.filter(i => !i.when)
@@ -507,6 +509,21 @@ function Schedule({ T, Name, admin, act, tm }) {
             <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', date: f.date, time: f.time, gap: f.gap, perDay: f.perDay, playoffs: f.playoffs && f.pDate ? { date: f.pDate, time: f.pTime, gap: f.pGap } : f.playoffs })}>Fill schedule</button>
           </div>
           {!T.matches.length && <p className="mut">Create the fixtures first.</p>}
+        </div>
+      )}
+      {admin && leagueDays.length > 1 && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <b>Running ahead? Pull the next day's matches into spare time</b>
+          <p className="mut">If a day finishes early, move the next unplayed league matches from later days to the end of that day, as long as each one can finish before the day's end time. Knockouts are never moved.</p>
+          <div className="row">
+            <label className="mut">Into this day<br /><select value={pf.date} onChange={e => setPf({ ...pf, date: e.target.value })}>
+              <option value="">Choose a day…</option>{leagueDays.slice(0, -1).map(d => <option key={d} value={d}>{fmtDay(d + 'T00:00')}</option>)}</select></label>
+            <label className="mut">How many matches (at most)<br /><input type="number" value={pf.count} onChange={e => setPf({ ...pf, count: e.target.value })} style={{ width: 90 }} /></label>
+            <label className="mut">Minutes between matches<br /><input type="number" value={pf.gap} onChange={e => setPf({ ...pf, gap: e.target.value })} style={{ width: 90 }} /></label>
+            <label className="mut">Day must end by<br /><input type="time" value={pf.until} onChange={e => setPf({ ...pf, until: e.target.value })} /></label>
+            <label className="mut" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={pf.closeGap} onChange={e => setPf({ ...pf, closeGap: e.target.checked })} />Start the next day at its usual time again</label>
+            <button className="pri" disabled={!pf.date} onClick={() => act({ type: 'pullForward', ...pf })}>Pull matches forward</button>
+          </div>
         </div>
       )}
       {!items.length && <div className="card mut">No matches yet.</div>}
