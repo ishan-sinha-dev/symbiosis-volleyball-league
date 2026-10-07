@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { API } from './Boot.jsx'
+import { API, Ball, Loader } from './Boot.jsx'
 
 // 135000 -> "1 Lakh 35 Thousand" (amounts are shown in words, not digits)
 const inr = n => {
@@ -67,17 +67,20 @@ function Dialog() {
 }
 
 function Login({ onLogin }) {
-  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false)
+  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
   useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
   const go = async (url, body) => {
+    setSigning(true); setErr('')
     try { const a = await post(url, body); localStorage.svl = JSON.stringify(a); onLogin(a) }
-    catch (x) { setErr(x.message) }
+    catch (x) { setErr(x.message); setSigning(false) }
   }
   return (
     <div className="card login" style={{ maxWidth: 680 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
       <span className="mut">Tap your team to enter</span>
+      {!teams.length && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
+      {signing && <div className="inlineload"><Ball size={28} /> Signing in…</div>}
       <div className="tri">
         {(teams.length === 8 ? [teams.slice(0, 4), teams.slice(4, 7), teams.slice(7)] : [teams]).map((row, i) => (
           <div className="trow" key={i}>
@@ -105,7 +108,7 @@ function Confetti({ color }) {
 }
 
 export default function App() {
-  const [auth, setAuth] = useState(() => load() || (location.hash === '#watch' ? { token: 'viewer', role: 'viewer' } : null)), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false)
+  const [auth, setAuth] = useState(() => load() || (location.hash === '#watch' ? { token: 'viewer', role: 'viewer' } : null)), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false), [busy, setBusy] = useState(0), [offline, setOffline] = useState(false)
   const lastLog = useRef(null)
   const logout = () => { delete localStorage.svl; setAuth(null); setS(null); setTab('auction'); setMenu(false) }
 
@@ -118,7 +121,8 @@ export default function App() {
       lastLog.current = d.logCount
       setS(d)
     }
-    es.onerror = () => es.readyState === 2 && logout()
+    es.onopen = () => setOffline(false)
+    es.onerror = () => { if (es.readyState === 2) logout(); else setOffline(true) }  // the browser retries by itself; show "reconnecting" meanwhile
     return () => es.close()
   }, [auth])
 
@@ -127,10 +131,10 @@ export default function App() {
   useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t) } }, [flash])
 
   if (!auth) return <Login onLogin={setAuth} />
-  if (!s) return <p style={{ padding: 20 }}>Connecting…</p>
+  if (!s) return <Loader text="Connecting to the court…" />
 
   const admin = auth.role === 'admin'
-  const act = async b => { try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } }
+  const act = async b => { let shown = false; const t = setTimeout(() => { shown = true; setBusy(n => n + 1) }, 400); try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } finally { clearTimeout(t); if (shown) setBusy(n => n - 1) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
   const P = { s, act, admin, me, col }
@@ -161,6 +165,7 @@ export default function App() {
         {tab === 'admin' && admin && <Admin {...P} />}
       </main>
       <Dialog />
+      {(busy > 0 || offline) && <div className="loadpill" role="status"><Ball size={26} />{offline ? 'Reconnecting…' : 'Working…'}</div>}
       {admin && s.storage && (s.storage.error || (s.storage.kind === 'file' && !/^(localhost|127\.)/.test(location.hostname))) && (
         <div className="storebar">⚠ {s.storage.error ? `Data is NOT being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect Supabase (see the README).'}</div>
       )}

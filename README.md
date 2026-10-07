@@ -60,6 +60,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 - **Teams:** edit team names, captains and purses; upload a team logo (default logos for four teams ship in `web/public/teams/`).
 - **Rules:** edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Live log:** the activity log on the Auction page has a **Clear log** button (admin). It only empties the log; sales, purses and results are untouched, and it can be undone.
+- **Loading screens:** a bouncing volleyball shows wherever the app waits: at start-up while a sleeping server wakes, while connecting after login, while the team list loads, while signing in, as a small "Working…" pill for any slow action, and as "Reconnecting…" if the live connection drops (it reconnects by itself).
 - **Reset:** reset the auction, or reset the tournament, each behind a confirmation.
 - **Storage warning:** a red bar appears for the admin if saving to the database fails.
 
