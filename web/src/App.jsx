@@ -66,68 +66,37 @@ function Dialog() {
   )
 }
 
-const Icon = ({ d, size = 30 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
-const ICONS = {
-  lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
-  team: <><circle cx="9" cy="8" r="3" /><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6" /><circle cx="17" cy="9" r="2.4" /><path d="M16 14.2c2.9.2 5 2.6 5 5.8" /></>,
-  eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
-}
-
 function Login({ onLogin }) {
-  const [view, setView] = useState('home')  // home | teams | admin
-  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [signing, setSigning] = useState(false)
+  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
   useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
   const go = async (url, body) => {
     setSigning(true); setErr('')
     try { const a = await post(url, body); localStorage.svl = JSON.stringify(a); onLogin(a) }
     catch (x) { setErr(x.message); setSigning(false) }
   }
-  const back = <button className="backlink" onClick={() => { setView('home'); setErr('') }}>‹ Back</button>
   return (
-    <div className={'card login' + (view === 'home' ? ' home' : '')}>
-      <Logo size={view === 'home' ? 104 : 80} />
-      {view === 'home' ? (
-        <>
-          <div className="kicker">Symbiosis Volleyball League</div>
-          <h1 className="headline">Auction &amp; Tournament Live</h1>
-          <p className="tagline">Run the auction, follow your team, or just watch the bids tick over.</p>
-          <div className="choices">
-            <button className="choice team" onClick={() => setView('teams')}>
-              <Icon d={ICONS.team} /><h3>Team Captain</h3><p>See your purse, squad and live bids. One tap, no password.</p><span className="cta">Pick your team ›</span>
-            </button>
-            <button className="choice admin" onClick={() => setView('admin')}>
-              <Icon d={ICONS.lock} /><h3>Admin</h3><p>Run the auction, enter results and manage the schedule.</p><span className="cta">Admin login ›</span>
-            </button>
-            <button className="choice watch" onClick={() => go('/api/enter', { viewer: true })}>
-              <Icon d={ICONS.eye} /><h3>Spectator</h3><p>Auction, standings, schedule and the qualifier graph. View only.</p><span className="cta">Watch ›</span>
-            </button>
-          </div>
-        </>
-      ) : view === 'teams' ? (
-        <>
-          {back}
-          <h2 style={{ margin: 0 }}>Pick your team</h2>
-          {!teams.length && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
-          <div className="tri">
-            {(teams.length === 8 ? [teams.slice(0, 4), teams.slice(4, 7), teams.slice(7)] : [teams]).map((row, i) => (
-              <div className="trow" key={i}>
-                {row.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
-              </div>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          {back}
-          <h2 style={{ margin: 0 }}>Admin login</h2>
-          <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 340, margin: '0 auto' }}>
-            <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
-            <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
-            <button className="pri" style={{ padding: '9px 16px', fontSize: 14 }}>Enter</button>
-          </form>
-        </>
-      )}
+    <div className="card login" style={{ maxWidth: 680 }}>
+      <Logo size={120} />
+      <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
+      <span className="mut">Tap your team to enter</span>
+      {!teams.length && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
       {signing && <div className="inlineload"><Ball size={28} /> Signing in…</div>}
+      <div className="tri">
+        {(teams.length === 8 ? [teams.slice(0, 4), teams.slice(4, 7), teams.slice(7)] : [teams]).map((row, i) => (
+          <div className="trow" key={i}>
+            {row.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
+          </div>
+        ))}
+      </div>
+      <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
+      <button onClick={() => go('/api/enter', { viewer: true })}>Spectator login</button>
+      {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
+        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10 }}>
+          <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
+          <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
+          <button className="pri" style={{ padding: '9px 16px', fontSize: 14 }}>Enter the auction</button>
+        </form>
+      )}
       <span className="err">{err}</span>
     </div>
   )
