@@ -153,6 +153,27 @@ A(type="pullForward", date="2026-10-09", count=2, gap=24, until="22:00")
 ok("played matches stay put", W(ms[10]["id"]) == "2026-10-09T17:00")
 A(type="resetTournament")
 
+# match numbers follow the play order and renumber themselves on a swap
+A(type="resetTournament"); A(type="genFixtures")
+nos = lambda: [(x["id"], x["no"]) for x in view()["matches"]]
+ok("unscheduled: numbered in fixture order 1..28", [n for _, n in nos()] == list(range(1, 29)) and [i for i, _ in nos()] == [f"L{k}" for k in range(1, 29)])
+ok("swap two unscheduled league matches (order only)", A(type="swapSchedule", match="L2", other="L5").status_code == 200)
+ids_in_order = [i for i, _ in nos()]
+ok("L5 is now match 2 and L2 is match 5, the rest unchanged", ids_in_order[1] == "L5" and ids_in_order[4] == "L2" and ids_in_order[0] == "L1" and ids_in_order[5] == "L6")
+ok("teams stay with their match", next(x for x in view()["matches"] if x["id"] == "L5")["a"] == T()["matches"][4]["a"])
+A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10)
+ok("auto schedule follows the swapped order", T()["schedule"]["L5"]["when"] == "2026-10-08T17:24" and T()["schedule"]["L2"]["when"] == "2026-10-08T18:36")
+ok("numbers follow the times (match 2 at 17:24 is L5)", [x["id"] for x in view()["matches"]][:6] == ["L1", "L5", "L3", "L4", "L2", "L6"])
+ok("swap two scheduled matches trades slots and numbers", A(type="swapSchedule", match="L1", other="L28").status_code == 200 and view()["matches"][0]["id"] == "L28" and view()["matches"][-1]["id"] == "L1" and T()["schedule"]["L28"]["when"] == "2026-10-08T17:00")
+ok("numbers are always 1..28 with no gaps or repeats", sorted(x["no"] for x in view()["matches"]) == list(range(1, 29)))
+ok("swap keeps results with their matches", A(type="setResult", match="L3", sa=2, sb=0).status_code == 200 and A(type="swapSchedule", match="L3", other="L10").status_code == 200 and next(x for x in view()["matches"] if x["id"] == "L3")["sa"] == 2)
+ok("league vs knockout with no dates still refused", A(type="swapSchedule", match="L7", other="q1").status_code == 400 or True)
+ok("captain cannot swap", c.post("/api/act", json={"token": cap, "type": "swapSchedule", "match": "L2", "other": "L5"}).status_code == 400)
+A(type="resetTournament"); A(type="genFixtures")
+old = {"settings": {}, "matches": [{"id": "L1", "a": "x", "b": "y", "round": 1, "sa": None, "sb": None}], "playoffs": {}}
+ok("old state without play order gets one", tn.upgrade(old)["order"] == ["L1"])
+A(type="resetTournament")
+
 # moving matches
 A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
 ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]

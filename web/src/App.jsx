@@ -366,6 +366,7 @@ function Tournament({ s, act, admin }) {
   const T = s.tournament, st = T.settings, tm = id => s.teams.find(t => t.id === id)
   const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
   const played = T.matches.filter(m => m.sa != null).length
+  const fixDays = [...new Set(T.matches.map(m => (T.schedule[m.id]?.when || '').slice(0, 10)))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y))
   const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['format', 'Format']]
   return (
     <>
@@ -397,11 +398,11 @@ function Tournament({ s, act, admin }) {
             </div>
           )}
           {!T.matches.length && <div className="card mut">No fixtures yet.</div>}
-          {Array.from({ length: T.rounds }, (_, r) => r + 1).map(r => (
-            <div key={r}>
-              <h3>Round {r}</h3>
+          {fixDays.map(d => (
+            <div key={d || 'none'}>
+              <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}</h3>
               <div className="grid">
-                {T.matches.filter(m => m.round === r).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} />)}
+                {T.matches.filter(m => (T.schedule[m.id]?.when || '').slice(0, 10) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} />)}
               </div>
             </div>
           ))}
@@ -479,7 +480,7 @@ function Schedule({ T, Name, admin, act, tm }) {
   const [pf, setPf] = useState({ date: '', count: 3, gap: 24, until: '21:00', closeGap: true })
   const [f, setF] = useState({ date: '2026-10-08', time: '17:00', gap: 24, perDay: 10, playoffs: true, pDate: '2026-10-11', pTime: '16:00', pGap: '100,65,100' })
   const items = [
-    ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
+    ...T.matches.map(m => ({ key: m.id, title: `League · Match ${m.no}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
   ].map(i => ({ ...i, ...(T.schedule[i.key] || {}) }))
   const nm = (id, label) => (id ? tm(id).name : label)
@@ -550,14 +551,25 @@ function Schedule({ T, Name, admin, act, tm }) {
   )
 }
 
-function MatchCard({ m, Name, admin, act, sched }) {
+function MatchCard({ m, Name, admin, act, sched, all, tm }) {
   const done = m.sa != null
+  const [other, setOther] = useState('')
   return (
     <div className="card match">
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`}</div>
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : '-'}</b></div>
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'} · {m.id}{sched?.when && ` · 📅 ${fmtWhen(sched.when)}`}{sched?.court && ` · ${sched.court}`}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'}</div>
       {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
+      {admin && (
+        <div className="row" style={{ marginTop: 8 }}>
+          <select value={other} onChange={e => setOther(e.target.value)} style={{ minWidth: 0, flex: 1 }} aria-label="Swap with">
+            <option value="">Swap with…</option>
+            {all.filter(x => x.id !== m.id).map(x => <option key={x.id} value={x.id}>Match {x.no}: {tm(x.a).name} v {tm(x.b).name}</option>)}
+          </select>
+          <button disabled={!other} onClick={() => { act({ type: 'swapSchedule', match: m.id, other }); setOther('') }}>Swap</button>
+        </div>
+      )}
     </div>
   )
 }

@@ -10,12 +10,13 @@ DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "fin
 
 
 def new():
-    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}}
+    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": []}
 
 
 def upgrade(T):
     """Fill in anything a state saved by an older version is missing."""
     T.setdefault("schedule", {})
+    T.setdefault("order", [m["id"] for m in T.get("matches", [])])
     saved = T.get("settings", {})
     T["settings"] = {**DEFAULTS, **saved, "koSets": {**DEFAULTS["koSets"], **saved.get("koSets", {})}}
     return T
@@ -54,6 +55,15 @@ def standings(T, ids):
     order = {i: k for k, i in enumerate(ids)}
     # tie-breaks: points, matches won, set difference, sets won, then team order
     return sorted(rows.values(), key=lambda r: (-r["pts"], -r["w"], -r["diff"], -r["sw"], order[r["team"]]))
+
+
+def numbered(T):
+    """League matches in play order with their match number: scheduled matches by date/time, then the unscheduled ones in fixture order.
+    Numbers are never stored, so swapping two matches renumbers everything by itself."""
+    pos = {k: i for i, k in enumerate(T.get("order", []))}
+    when = lambda m: T["schedule"].get(m["id"], {}).get("when", "")
+    ordered = sorted(T["matches"], key=lambda m: (not when(m), when(m), pos.get(m["id"], 10**6)))
+    return [{**m, "no": i + 1} for i, m in enumerate(ordered)]
 
 
 def league_done(T):
@@ -164,7 +174,7 @@ def auto_schedule(T, date, time, gap, per_day, playoffs=False):
     def put(k, when):
         T["schedule"][k] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(k, {}).get("court", "")}
 
-    keys = [m["id"] for m in T["matches"]] + (list(DEPENDS) if playoffs is True else [])
+    keys = [m["id"] for m in numbered(T)] + (list(DEPENDS) if playoffs is True else [])
     for i, k in enumerate(keys):
         put(k, start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap))
     if isinstance(playoffs, dict):  # knockouts on their own day/time: Qualifier 1, Eliminator, Qualifier 2, Final one after another
@@ -208,18 +218,25 @@ def shift_schedule(T, key, minutes, cascade=False):
 
 
 def swap_schedule(T, a, b):
-    """Trade the date/time/court of two matches (either may be unscheduled, which simply moves the slot)."""
+    """Swap two matches: they trade date/time/court and their place in the play order, so match numbers follow the swap.
+    Two undated league matches can be swapped too (that only changes their order). Knockout matches only trade their slot."""
     _known(T, a)
     _known(T, b)
     if a == b:
         raise ValueError("Pick a different match to swap with")
+    both_league = a not in DEPENDS and b not in DEPENDS
     sa, sb = T["schedule"].pop(a, None), T["schedule"].pop(b, None)
-    if not sa and not sb:
+    if not sa and not sb and not both_league:
         raise ValueError("Neither match has a date yet")
     if sb:
         T["schedule"][a] = sb
     if sa:
         T["schedule"][b] = sa
+    if both_league:
+        o = T["order"]
+        if a in o and b in o:
+            i, j = o.index(a), o.index(b)
+            o[i], o[j] = o[j], o[i]
 
 
 def pull_forward(T, date, count, gap, until, close_gap=True):
@@ -279,5 +296,5 @@ def update_settings(T, **kw):
 def view(T, ids):
     po = playoffs(T, ids)
     final = po[3]
-    return {"settings": T["settings"], "matches": T["matches"], "standings": standings(T, ids), "playoffs": po,
+    return {"settings": T["settings"], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
             "schedule": T.get("schedule", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
