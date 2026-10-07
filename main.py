@@ -331,7 +331,7 @@ def act(role, me, b):
                 tn.swap_schedule(T, b.get("match"), b.get("other"))
                 return "Matches swapped"
             if t == "autoSchedule":
-                tn.auto_schedule(T, b.get("date"), b.get("time"), b.get("gap"), b.get("perDay"))
+                tn.auto_schedule(T, b.get("date"), b.get("time"), b.get("gap"), b.get("perDay"), bool(b.get("playoffs")))
                 return "League schedule created"
             if t == "tournamentSettings":
                 tn.update_settings(T, **{k: b.get(k) for k in tn.DEFAULTS})

@@ -137,8 +137,9 @@ def set_schedule(T, key, when, court=""):
         T["schedule"].pop(key, None)
 
 
-def auto_schedule(T, date, time, gap, per_day):
-    """Fill league matches in order: per_day matches a day, the first at `time`, then every `gap` minutes. Courts are kept."""
+def auto_schedule(T, date, time, gap, per_day, playoffs=False):
+    """Fill league matches in order: per_day matches a day, the first at `time`, then every `gap` minutes. Courts are kept.
+    With playoffs=True the four playoff matches (Qualifier 1, Eliminator, Qualifier 2, Final) continue the same sequence."""
     try:
         start = datetime.datetime.strptime(f"{date}T{time}", FORMAT)
         gap, per_day = int(gap), int(per_day)
@@ -148,9 +149,10 @@ def auto_schedule(T, date, time, gap, per_day):
         raise ValueError("Create the fixtures first")
     if not (1 <= gap <= 600 and 1 <= per_day <= 50):
         raise ValueError("Minutes between matches must be 1-600 and matches per day 1-50")
-    for i, m in enumerate(T["matches"]):
+    keys = [m["id"] for m in T["matches"]] + (list(DEPENDS) if playoffs else [])
+    for i, k in enumerate(keys):
         when = start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap)
-        T["schedule"][m["id"]] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(m["id"], {}).get("court", "")}
+        T["schedule"][k] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(k, {}).get("court", "")}
 
 
 def _known(T, key):

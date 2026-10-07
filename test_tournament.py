@@ -96,6 +96,18 @@ ok("new fixtures drop league dates but keep playoff dates", ms[0]["id"] not in T
 A(type="resetTournament")
 ok("reset clears the schedule", T()["schedule"] == {})
 
+# the plan: 10 matches a day, 24 minutes apart, from 5 pm on 8 Oct, playoffs continuing the sequence
+A(type="resetTournament"); A(type="genFixtures")
+ok("auto schedule with playoffs", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs=True).status_code == 200)
+sc = view()["schedule"]; ms = T()["matches"]
+ok("day 1: 17:00 ... last of 10 at 20:36 (ends 21:00)", sc[ms[0]["id"]]["when"] == "2026-10-08T17:00" and sc[ms[9]["id"]]["when"] == "2026-10-08T20:36")
+ok("day 2 starts at 17:00", sc[ms[10]["id"]]["when"] == "2026-10-09T17:00")
+ok("league ends on the 10th (8 matches), 28th at 19:48", sc[ms[27]["id"]]["when"] == "2026-10-10T19:48")
+ok("Qualifier 1 and Eliminator fill the rest of the 10th", sc["q1"]["when"] == "2026-10-10T20:12" and sc["elim"]["when"] == "2026-10-10T20:36")
+ok("Qualifier 2 and Final on the 11th", sc["q2"]["when"] == "2026-10-11T17:00" and sc["final"]["when"] == "2026-10-11T17:24")
+ok("playoffs stay unscheduled when not asked", (A(type="resetTournament"), A(type="genFixtures"), A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10))[2].status_code == 200 and "q1" not in view()["schedule"])
+A(type="resetTournament")
+
 # moving matches
 A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
 ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]
