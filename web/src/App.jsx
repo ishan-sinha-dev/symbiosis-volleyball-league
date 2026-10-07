@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { clearLog: 'Live log cleared', undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -277,7 +277,7 @@ function Auction({ s, act, admin, me, col }) {
           </div>
         ))}
       </div>
-      <h3>📜 Live log</h3>
+      <h3>📜 Live log {admin && s.log.length > 0 && <button style={{ marginLeft: 12 }} onClick={() => ask('Clear the live log? Sales, purses and results stay as they are.').then(y => y && act({ type: 'clearLog' }))}>Clear log</button>}</h3>
       <div className="card log">{!s.log.length && <span className="mut">Nothing yet — activity will appear here as the auction runs.</span>}{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> — {fmtLog(l.m)}</div>)}</div>
     </>
   )

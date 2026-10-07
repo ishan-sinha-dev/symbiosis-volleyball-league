@@ -275,6 +275,9 @@ def act(role, me, b):
         if cur and cur["player"] == p["id"]:
             S["current"] = None
         note(f"SOLD: {p['name']} to {tm['name']} for {inr(price)}")
+    elif t == "clearLog":  # empties the live log shown on the Auction page; sales, purses and results are untouched
+        S["log"] = []
+        return "Live log cleared"
     elif t == "withdraw":
         S["current"] = None
     elif t == "release":
@@ -456,7 +459,7 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
           "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
-          "resetTournament": "tournament reset", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
+          "resetTournament": "tournament reset", "clearLog": "cleared live log", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward"}
 
 

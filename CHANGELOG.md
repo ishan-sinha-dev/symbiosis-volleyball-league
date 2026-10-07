@@ -27,5 +27,10 @@ Designed and built by Ishan Sinha (Batch 23-27).
 ## Tournament module
 - Standings table, round-robin fixtures and results, IPL-style qualifier graph (top 4) and a format page. Points: 2 per match win, +1 per set won, -1 per set lost (editable).
 
-## Next
-Deploy on Render with the auction state stored in Supabase.
+## Since v1.0
+- Tournament: standings, round-robin fixtures, IPL-style qualifier graph, format page, schedule with auto-fill, moves, swaps (match numbers renumber themselves) and pull-forward.
+- Admin: undo / redo for every change, delete or remove all players, clear the live log, team logos, scoring and set-format rules.
+- Access: one-tap team entry, spectator page (`/#watch`), teams shown as a downward triangle on the login page.
+- Auction page: live highest bid for male and female players.
+- Players: import from Excel, CSV or a shared Google Sheet link with automatic clean-up; Drive photos.
+- Deployment: Render + Supabase with startup checks, `/api/health`, and a storage warning for the admin.
