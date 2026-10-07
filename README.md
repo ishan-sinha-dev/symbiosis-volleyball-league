@@ -119,6 +119,7 @@ Render's free server sleeps, and while it wakes the visitor would otherwise see 
 
 1. **Netlify:** New site from Git, pick this repo (`netlify.toml` sets the build). Under Site settings → Environment variables add `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash), then deploy.
 2. **Render:** add the environment variable `CORS_ORIGINS` = your Netlify address, e.g. `https://symbiosis-volleyball-league.netlify.app`, then redeploy.
+   Capitals, quotes, spaces and a trailing slash are ignored. Use `*` to allow any page. Open `https://<render-site>/api/health`: its `cors` list shows exactly which addresses the server accepts.
 3. Share the Netlify address. The page opens instantly; if the server is asleep a bouncing volleyball shows "Warming up the court…" and the login appears on its own as soon as the server answers. To keep the server awake during an event you can also ping `https://<render-site>/api/health` every 5 minutes with a free uptime monitor.
 
 Without `VITE_API` the page talks to the server it was loaded from, exactly as before.

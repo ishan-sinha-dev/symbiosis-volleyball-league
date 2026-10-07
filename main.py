@@ -387,7 +387,8 @@ def act(role, me, b):
 
 app = FastAPI()
 # the page can be hosted elsewhere (e.g. Netlify): list its address(es), comma separated, in CORS_ORIGINS
-_origins = [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+_clean = lambda o: re.sub(r"[^!-~]", "", o).strip("\"'").rstrip("/").lower()  # drops spaces, newlines, invisible characters, quotes, a trailing slash
+_origins = [c for c in (_clean(o) for o in os.environ.get("CORS_ORIGINS", "").split(",")) if c]  # "*" allows any page (safe here: logins use tokens, not cookies)
 if _origins:
     app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
@@ -401,7 +402,7 @@ def new_token(a):
 
 @app.get("/api/health")  # open in a browser to see where data is saved and whether saving works
 def health():
-    return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"])}
+    return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"]), "cors": _origins}
 
 
 @app.post("/api/login")  # admin only
