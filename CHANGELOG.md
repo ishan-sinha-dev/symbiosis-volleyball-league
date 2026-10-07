@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Knockouts in Fixtures:** knockout matches with a date (for example 11 Oct) now also appear under that day in Fixtures & results, with score and player-of-the-match entry for the admin.
 - **Playoff format follows the teams:** the admin picks IPL style (top 4), two semi-finals and a Final (top 4) or a straight Final (top 2) under Tournament → Format; with fewer than 4 teams it is always a straight Final. The table highlight, qualifier graph, schedule and rules page all follow. Also restored the missing "Save rules" button on the scoring settings.
 - **Login screen adapts to the team count:** teams are arranged in tapering rows of up to 4 for any number of teams.
 - **Add / remove teams:** the admin can add a team with its captain or remove one from Admin → Teams. A removed team's players go back to the pool. Locked while fixtures exist (reset the tournament first).

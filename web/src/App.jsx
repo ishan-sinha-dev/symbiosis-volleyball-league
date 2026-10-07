@@ -482,7 +482,8 @@ function Tournament({ s, act, admin }) {
   const T = s.tournament, st = T.settings, tm = id => s.teams.find(t => t.id === id)
   const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
   const played = T.matches.filter(m => m.sa != null).length
-  const fixDays = [...new Set(T.matches.map(m => (T.schedule[m.id]?.when || '').slice(0, 10)))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y))
+  const whenOf = k => (T.schedule[k]?.when || '').slice(0, 10)
+  const fixDays = [...new Set([...T.matches.map(m => m.id), ...T.playoffs.filter(n => whenOf(n.key)).map(n => n.key)].map(whenOf))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y))
   const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['potm', '⭐ Player of the match'], ['format', 'Format']]
   return (
     <>
@@ -518,7 +519,8 @@ function Tournament({ s, act, admin }) {
             <div key={d || 'none'}>
               <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}</h3>
               <div className="grid">
-                {T.matches.filter(m => (T.schedule[m.id]?.when || '').slice(0, 10) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} />)}
+                {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} />)}
+                {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} />)}
               </div>
             </div>
           ))}
@@ -751,6 +753,21 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s }) {
           <button disabled={!other} onClick={() => { act({ type: 'swapSchedule', match: m.id, other }); setOther('') }}>Swap</button>
         </div>
       )}
+    </div>
+  )
+}
+
+// a knockout match shown among the dated fixtures (the full graph is on the Qualifier graph tab)
+function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s }) {
+  return (
+    <div className="card match">
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`} · {bestOf(n.setsToWin)}</div>
+      <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
+      <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
+      {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
+      {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
+      {admin && n.a && n.b && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
     </div>
   )
 }
