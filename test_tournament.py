@@ -52,27 +52,43 @@ po = {n["key"]: n for n in v["playoffs"]}
 ok("Q1 = 1st v 2nd, Eliminator = 3rd v 4th", (po["q1"]["a"], po["q1"]["b"]) == (ids[0], ids[1]) and (po["elim"]["a"], po["elim"]["b"]) == (ids[2], ids[3]))
 ok("Q2 and Final undecided at first", po["q2"]["a"] is None and po["final"]["a"] is None)
 ok("cannot play Q2 before its teams are known", A(type="setResult", match="q2", sa=2, sb=0).status_code == 400)
-A(type="setResult", match="q1", sa=2, sb=1)      # 1st beats 2nd
+A(type="setResult", match="q1", sa=3, sb=1)      # 1st beats 2nd
 A(type="setResult", match="elim", sa=0, sb=2)    # 4th beats 3rd
 po = {n["key"]: n for n in view()["playoffs"]}
 ok("Q2 = loser of Q1 v winner of Eliminator", (po["q2"]["a"], po["q2"]["b"]) == (ids[1], ids[3]))
 ok("Final waits for Q2", po["final"]["a"] == ids[0] and po["final"]["b"] is None)
-A(type="setResult", match="q2", sa=2, sb=0)      # 2nd beats 4th
-A(type="setResult", match="final", sa=2, sb=1)   # 1st beats 2nd
+A(type="setResult", match="q2", sa=3, sb=0)      # 2nd beats 4th
+A(type="setResult", match="final", sa=3, sb=1)   # 1st beats 2nd
 v = view(); po = {n["key"]: n for n in v["playoffs"]}
 ok("final = winner Q1 v winner Q2, champion decided", (po["final"]["a"], po["final"]["b"]) == (ids[0], ids[1]) and v["champion"] == ids[0])
 ok("playoff matches do not change the table", [r["p"] for r in v["standings"]] == [7] * 8)
-A(type="setResult", match="q1", sa=2, sb=1)  # same winner re-saved: later results are kept
+A(type="setResult", match="q1", sa=3, sb=1)  # same winner re-saved: later results are kept
 ok("same winner keeps later results", view()["champion"] == ids[0])
-A(type="setResult", match="q1", sa=1, sb=2)  # winner changes: Q2/Final cleared
+A(type="setResult", match="q1", sa=1, sb=3)  # winner changes: Q2/Final cleared
 v = view(); po = {n["key"]: n for n in v["playoffs"]}
 ok("changed winner clears dependent matches", v["champion"] is None and po["q2"]["sa"] is None and po["elim"]["sa"] == 0)
-A(type="setResult", match="q2", sa=2, sb=0); A(type="setResult", match="final", sa=2, sb=0)
+A(type="setResult", match="q2", sa=3, sb=0); A(type="setResult", match="final", sa=3, sb=0)
 ok("changing a league result that reshuffles the top 4 clears playoffs", True)
 last = next(m for m in T()["matches"] if {m["a"], m["b"]} == {ids[0], ids[1]})   # flip 1st v 2nd so the seeding changes
 A(type="setResult", match=last["id"], sa=0, sb=2)   # ids[0] is "a" (lower index) and now loses
 v = view()
 ok("seeding change wipes playoff results", all(n["sa"] is None for n in v["playoffs"]))
+
+# knockout formats: Q1, Q2 and the Final are best of 5 (3 sets), the Eliminator best of 3 (2 sets)
+A(type="resetTournament"); A(type="genFixtures")
+for mm in T()["matches"]:
+    A(type="setResult", match=mm["id"], sa=2, sb=0)
+ok("league matches stay best of 3", A(type="setResult", match=T()["matches"][0]["id"], sa=3, sb=0).status_code == 400)
+ok("knockout sets-to-win exposed", {n["key"]: n["setsToWin"] for n in view()["playoffs"]} == {"q1": 3, "elim": 2, "q2": 3, "final": 3})
+ok("Q1 needs 3 sets (2-0 refused, 3-2 ok)", A(type="setResult", match="q1", sa=2, sb=0).status_code == 400 and A(type="setResult", match="q1", sa=3, sb=2).status_code == 200)
+ok("Eliminator is best of 3 (3-0 refused, 2-1 ok)", A(type="setResult", match="elim", sa=3, sb=0).status_code == 400 and A(type="setResult", match="elim", sa=2, sb=1).status_code == 200)
+ok("admin can change one knockout format", A(type="tournamentSettings", koSets={"final": 2}).status_code == 200 and T()["settings"]["koSets"]["final"] == 2 and T()["settings"]["koSets"]["q1"] == 3)
+A(type="tournamentSettings", koSets={"final": 3})
+ok("bad knockout setting refused", A(type="tournamentSettings", koSets={"q1": "x"}).status_code == 400 and A(type="tournamentSettings", koSets={"q1": 0}).status_code == 400)
+A(type="tournamentSettings", koSets={"q1": 3})
+old = {"settings": {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2}, "matches": [], "playoffs": {}}
+ok("old saved settings get the new defaults", tn.upgrade(old)["settings"]["koSets"]["final"] == 3 and old["settings"]["knockoutSetPoints"] == 25 and old["schedule"] == {})
+A(type="resetTournament")
 
 # schedule
 A(type="resetTournament"); A(type="genFixtures")
@@ -115,6 +131,8 @@ sc = view()["schedule"]
 ok("knockouts 16:00 / 16:45 / 17:30 / 18:15 on the 11th", [sc[k]["when"] for k in ("q1", "elim", "q2", "final")] == ["2026-10-11T16:00", "2026-10-11T16:45", "2026-10-11T17:30", "2026-10-11T18:15"])
 ok("league unaffected: 28th match ends the league on the 10th", sc[T()["matches"][27]["id"]]["when"] == "2026-10-10T19:48")
 ok("bad knockout details refused", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "", "time": "16:00", "gap": 45}).status_code == 400 and A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": 0}).status_code == 400)
+ok("knockout gaps can differ per match", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": "100,65,100"}).status_code == 200 and [view()["schedule"][k]["when"] for k in ("q1", "elim", "q2", "final")] == ["2026-10-11T16:00", "2026-10-11T17:40", "2026-10-11T18:45", "2026-10-11T20:25"])
+ok("two gaps refused", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": "100,65"}).status_code == 400)
 A(type="resetTournament")
 
 # moving matches

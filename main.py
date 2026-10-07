@@ -43,19 +43,37 @@ def load():
     return json.load(open(FILE)) if os.path.exists(FILE) else None
 
 
+SAVE_ERROR = ""  # last Supabase save problem; shown to the admin and at /api/health so data loss is never silent
+
+
 def save():
+    global SAVE_ERROR
     if SB_URL:
         try:
             _sb("POST", "?on_conflict=id", [{"id": 1, "data": S}], prefer="resolution=merge-duplicates")
+            SAVE_ERROR = ""
         except Exception as e:  # keep the live auction running from memory; the next action retries the save
+            SAVE_ERROR = str(e)[:300]
             print("Supabase save failed:", e)
     else:
         json.dump(S, open(FILE, "w"))
 
 
+def check_storage():
+    """Refuse to start on a setup that would silently lose data."""
+    if SB_URL:
+        try:  # reads can succeed with the wrong key (row-level security just hides everything); only a write proves the key is right
+            _sb("POST", "?on_conflict=id", [{"id": 1, "data": S}], prefer="resolution=merge-duplicates")
+        except Exception as e:
+            raise RuntimeError(f"Supabase can be read but NOT written: {e}. Use the service_role (secret) key in SUPABASE_SERVICE_KEY, not the anon/publishable key.") from None
+    elif os.environ.get("RENDER"):
+        raise RuntimeError("Running on Render without SUPABASE_URL / SUPABASE_SERVICE_KEY: data would be lost on every restart. Set both in the service's Environment settings.")
+
+
 S = load() or fresh()
 S.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
-S["tournament"].setdefault("schedule", {})
+tn.upgrade(S["tournament"])
+check_storage()
 
 
 def inc(b):
@@ -171,7 +189,8 @@ def view(admin):
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
     return {"settings": S["settings"], "players": S["players"], "log": S["log"][-30:], "teams": teams,
             "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt},
-            "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]])}
+            "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]]),
+            "storage": {"kind": "supabase" if SB_URL else "file", "error": SAVE_ERROR} if admin else None}
 
 
 clients = set()  # (asyncio.Queue, is_admin)
@@ -361,6 +380,11 @@ def new_token(a):
     S["tokens"][tok] = a
     save()
     return {"token": tok, **a}
+
+
+@app.get("/api/health")  # open in a browser to see where data is saved and whether saving works
+def health():
+    return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"])}
 
 
 @app.post("/api/login")  # admin only

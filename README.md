@@ -76,6 +76,9 @@ State lives in `state.json`; delete it to start a completely fresh auction.
 
 With `SUPABASE_URL` set, the auction state is saved in Supabase and survives restarts; without it the app uses the local `state.json`. Render's free service sleeps after ~15 minutes idle (first load can take about a minute), so open it a few minutes before the auction.
 
+### If data disappears after the site sleeps
+Open `https://<your-site>/api/health`. It shows where data is saved (`supabase` or `file`) and the last save error. The app now refuses to start if Supabase can be read but not written (almost always the **anon/publishable** key was used instead of the **service_role/secret** key in `SUPABASE_SERVICE_KEY`), or if it runs on Render without Supabase configured. The admin also sees a red bar whenever saving fails.
+
 ## Credits & license
 
 Designed and built by **Ishan Sinha** (Batch 23-27) for the Symbiosis Volleyball League.

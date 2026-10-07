@@ -1,13 +1,24 @@
 """Tournament logic: round-robin fixtures, schedule, standings and the IPL-style playoff graph. Pure functions on a plain dict, no web code."""
 import datetime
 
-DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2}  # points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost
+# league points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost; setsToWin = sets needed to win a league match (2 = best of 3)
+# knockouts: koSets = sets needed per playoff match (3 = best of 5); *SetPoints are the points each set is played to (shown on the Format page only)
+DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
+            "koSets": {"q1": 3, "elim": 2, "q2": 3, "final": 3}}
 # playoff match -> later matches that depend on its winner/loser
 DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "final": []}
 
 
 def new():
-    return {"settings": dict(DEFAULTS), "matches": [], "playoffs": {}, "schedule": {}}
+    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}}
+
+
+def upgrade(T):
+    """Fill in anything a state saved by an older version is missing."""
+    T.setdefault("schedule", {})
+    saved = T.get("settings", {})
+    T["settings"] = {**DEFAULTS, **saved, "koSets": {**DEFAULTS["koSets"], **saved.get("koSets", {})}}
+    return T
 
 
 def fixtures(ids):
@@ -64,7 +75,7 @@ def playoffs(T, ids):
         win = lose = None
         if a and b and sa is not None:
             win, lose = (a, b) if sa > sb else (b, a)
-        return {"key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose}
+        return {"setsToWin": T["settings"]["koSets"][key], "key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose}
 
     q1 = node("q1", "Qualifier 1", top[0], top[1], "1st in table", "2nd in table")
     el = node("elim", "Eliminator", top[2], top[3], "3rd in table", "4th in table")
@@ -73,19 +84,19 @@ def playoffs(T, ids):
     return [q1, el, q2, fi]
 
 
-def _score(T, sa, sb):
+def _score(T, sa, sb, n=None):
     try:
         sa, sb = int(sa), int(sb)
     except (TypeError, ValueError):
         raise ValueError("Scores must be whole numbers")
-    n = T["settings"]["setsToWin"]
+    n = n or T["settings"]["setsToWin"]
     if not (0 <= min(sa, sb) < n and max(sa, sb) == n):
         raise ValueError(f"A match is first to {n} sets: the winner has {n}, the other team fewer (for example {n}-0 or {n}-{n - 1})")
     return sa, sb
 
 
 def set_result(T, ids, key, sa, sb):
-    sa, sb = _score(T, sa, sb)
+    sa, sb = _score(T, sa, sb, T["settings"]["koSets"][key] if key in DEPENDS else None)
     if key in DEPENDS:
         node = next(n for n in playoffs(T, ids) if n["key"] == key)
         if not (node["a"] and node["b"]):
@@ -159,13 +170,17 @@ def auto_schedule(T, date, time, gap, per_day, playoffs=False):
     if isinstance(playoffs, dict):  # knockouts on their own day/time: Qualifier 1, Eliminator, Qualifier 2, Final one after another
         try:
             p0 = datetime.datetime.strptime(f"{playoffs['date']}T{playoffs['time']}", FORMAT)
-            pgap = int(playoffs["gap"])
+            gaps = [int(x) for x in str(playoffs["gap"]).split(",")]
         except (KeyError, TypeError, ValueError):
             raise ValueError("Enter the knockout date, start time and minutes between knockout matches")
-        if not 1 <= pgap <= 600:
-            raise ValueError("Minutes between knockout matches must be 1-600")
-        for i, k in enumerate(DEPENDS):
-            put(k, p0 + datetime.timedelta(minutes=i * pgap))
+        if len(gaps) == 1:
+            gaps *= 3
+        if len(gaps) != 3 or not all(1 <= g <= 600 for g in gaps):
+            raise ValueError("Minutes between knockout matches: one number, or three separated by commas (1-600 each)")
+        when = p0
+        for i, k in enumerate(DEPENDS):  # a gap is the time from one knockout's start to the next
+            put(k, when)
+            when += datetime.timedelta(minutes=gaps[i] if i < 3 else 0)
 
 
 def _known(T, key):
@@ -208,13 +223,16 @@ def swap_schedule(T, a, b):
 
 
 def update_settings(T, **kw):
-    for k in DEFAULTS:
-        if kw.get(k) not in (None, ""):
-            try:
+    try:
+        for k in DEFAULTS:
+            if k != "koSets" and kw.get(k) not in (None, ""):
                 T["settings"][k] = int(kw[k])
-            except (TypeError, ValueError):
-                raise ValueError("Settings must be whole numbers")
-    if T["settings"]["setsToWin"] < 1:
+        for k, v in (kw.get("koSets") or {}).items():
+            if k in DEFAULTS["koSets"] and v not in (None, ""):
+                T["settings"]["koSets"][k] = int(v)
+    except (TypeError, ValueError):
+        raise ValueError("Settings must be whole numbers")
+    if T["settings"]["setsToWin"] < 1 or any(v < 1 for v in T["settings"]["koSets"].values()):
         raise ValueError("Sets to win must be at least 1")
 
 

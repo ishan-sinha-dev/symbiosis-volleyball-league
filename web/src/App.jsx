@@ -149,6 +149,9 @@ export default function App() {
         {tab === 'admin' && <Admin {...P} />}
       </main>
       <Dialog />
+      {admin && s.storage && (s.storage.error || (s.storage.kind === 'file' && !/^(localhost|127\.)/.test(location.hostname))) && (
+        <div className="storebar">⚠ {s.storage.error ? `Data is NOT being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect Supabase (see the README).'}</div>
+      )}
       {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}>{toast.ok ? '✓ ' : '⚠ '}{toast.m}</div>}
       {flash && (
         <div className={'overlay' + (sold ? '' : ' un')} onClick={() => setFlash(null)}>
@@ -340,6 +343,7 @@ function Teams({ s, admin, act, col }) {
 const fmtDay = w => new Date(w.slice(0, 10) + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
 const fmtTime = w => new Date('2000-01-01T' + w.slice(11, 16)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 const fmtWhen = w => `${fmtDay(w).replace(/, \d{4}$/, '')}, ${fmtTime(w)}`
+const bestOf = n => `best of ${2 * n - 1}`
 const inrPts = n => (n > 0 ? '+' : '') + n
 
 function ScoreEntry({ k, a, b, sa, sb, act }) {
@@ -411,10 +415,11 @@ function Tournament({ s, act, admin }) {
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Tournament format</h3>
           <ol className="fmt">
-            <li><b>League stage.</b> Single round robin: all {s.teams.length} teams play each other once ({s.teams.length * (s.teams.length - 1) / 2} matches in {s.teams.length - 1} rounds). Each match is first to {st.setsToWin} sets.</li>
+            <li><b>League stage.</b> Single round robin: all {s.teams.length} teams play each other once ({s.teams.length * (s.teams.length - 1) / 2} matches in {s.teams.length - 1} rounds). Each match is {bestOf(st.setsToWin)} sets (first to {st.setsToWin}), every set played to {st.leagueSetPoints} points.</li>
             <li><b>Points.</b> {st.matchWin} points for winning a match, {inrPts(st.setWin)} for every set won and {inrPts(st.setLoss)} for every set lost (so points can go below zero). Example: a {st.setsToWin}-0 win earns {st.matchWin + st.setWin * st.setsToWin} points and the loser gets {inrPts(st.setLoss * st.setsToWin)}.</li>
             <li><b>Table order.</b> Points, then matches won, then set difference, then sets won.</li>
             <li><b>Playoffs: the top 4 qualify.</b> Qualifier 1: 1st v 2nd. Eliminator: 3rd v 4th. Qualifier 2: loser of Qualifier 1 v winner of the Eliminator. Final: winner of Qualifier 1 v winner of Qualifier 2.</li>
+            <li><b>Knockout format.</b> Every knockout set is played to {st.knockoutSetPoints} points. Qualifier 1: {bestOf(st.koSets.q1)}. Eliminator: {bestOf(st.koSets.elim)}. Qualifier 2: {bestOf(st.koSets.q2)}. Final: {bestOf(st.koSets.final)}.</li>
             <li><b>Second chance.</b> The top two teams get two lives: losing Qualifier 1 still leaves Qualifier 2. The loser of the Eliminator and of Qualifier 2 are out.</li>
           </ol>
           {admin && <TournamentSettings st={st} act={act} />}
@@ -470,7 +475,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
 }
 
 function Schedule({ T, Name, admin, act, tm }) {
-  const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true, pDate: '', pTime: '16:00', pGap: 45 })
+  const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true, pDate: '', pTime: '16:00', pGap: '100,65,100' })
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
@@ -496,7 +501,7 @@ function Schedule({ T, Name, admin, act, tm }) {
               <>
                 <label className="mut">Knockout day (blank = right after the league)<br /><input type="date" value={f.pDate} onChange={e => setF({ ...f, pDate: e.target.value })} /></label>
                 <label className="mut">First knockout<br /><input type="time" value={f.pTime} onChange={e => setF({ ...f, pTime: e.target.value })} /></label>
-                <label className="mut">Minutes between knockouts<br /><input type="number" value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} style={{ width: 100 }} /></label>
+                <label className="mut">Minutes from each knockout to the next (Q1, Eliminator, Q2)<br /><input value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} style={{ width: 150 }} /></label>
               </>
             )}
             <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', date: f.date, time: f.time, gap: f.gap, perDay: f.perDay, playoffs: f.playoffs && f.pDate ? { date: f.pDate, time: f.pTime, gap: f.pGap } : f.playoffs })}>Fill schedule</button>
@@ -541,8 +546,16 @@ function TournamentSettings({ st, act }) {
     <div style={{ marginTop: 16 }}>
       <b>Admin: scoring rules</b>
       <div className="row" style={{ margin: '10px 0' }}>
-        {field('matchWin', 'Points per match win')}{field('setWin', 'Points per set won')}{field('setLoss', 'Points per set lost (negative)')}{field('setsToWin', 'Sets to win a match')}
+        {field('matchWin', 'Points per match win')}{field('setWin', 'Points per set won')}{field('setLoss', 'Points per set lost (negative)')}{field('setsToWin', 'League: sets to win a match')}{field('leagueSetPoints', 'League: points per set')}
       </div>
+      <div className="row" style={{ margin: '10px 0' }}>
+        {[['q1', 'Qualifier 1'], ['elim', 'Eliminator'], ['q2', 'Qualifier 2'], ['final', 'Final']].map(([k, l]) => (
+          <label key={k} className="mut" style={{ display: 'grid', gap: 4 }}>{l}: sets to win
+            <input type="number" value={f.koSets[k]} onChange={e => setF({ ...f, koSets: { ...f.koSets, [k]: e.target.value } })} style={{ width: 120 }} /></label>
+        ))}
+        {field('knockoutSetPoints', 'Knockouts: points per set')}
+      </div>
+      <p className="mut">Sets to win: 2 = best of 3, 3 = best of 5. "Points per set" is shown on the Format page only; the app records sets, not points.</p>
       <button className="pri" onClick={() => act({ type: 'tournamentSettings', ...f })}>Save rules</button>
       <p className="mut">Changing the rules recalculates the table straight away. Saved results that no longer fit "sets to win" stay as they are until you edit them.</p>
     </div>
@@ -570,7 +583,7 @@ function Bracket({ T, Name, admin, act, tm }) {
           </svg>
           {T.playoffs.map(n => (
             <div key={n.key} className={'bnode' + (n.key === 'final' ? ' final' : '')} style={{ left: pos[n.key][0], top: pos[n.key][1], width: W, height: H }}>
-              <div className="blabel">{n.label}</div>
+              <div className="blabel">{n.label} · {bestOf(n.setsToWin)}</div>
               <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
               <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
               {admin && n.a && n.b && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
