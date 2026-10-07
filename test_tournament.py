@@ -108,6 +108,15 @@ ok("Qualifier 2 and Final on the 11th", sc["q2"]["when"] == "2026-10-11T17:00" a
 ok("playoffs stay unscheduled when not asked", (A(type="resetTournament"), A(type="genFixtures"), A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10))[2].status_code == 200 and "q1" not in view()["schedule"])
 A(type="resetTournament")
 
+# knockouts on their own afternoon: 11 Oct from 16:00, 45 minutes apart
+A(type="resetTournament"); A(type="genFixtures")
+ok("league 8-10 Oct plus knockouts on 11 Oct from 4 pm", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": 45}).status_code == 200)
+sc = view()["schedule"]
+ok("knockouts 16:00 / 16:45 / 17:30 / 18:15 on the 11th", [sc[k]["when"] for k in ("q1", "elim", "q2", "final")] == ["2026-10-11T16:00", "2026-10-11T16:45", "2026-10-11T17:30", "2026-10-11T18:15"])
+ok("league unaffected: 28th match ends the league on the 10th", sc[T()["matches"][27]["id"]]["when"] == "2026-10-10T19:48")
+ok("bad knockout details refused", A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "", "time": "16:00", "gap": 45}).status_code == 400 and A(type="autoSchedule", date="2026-10-08", time="17:00", gap=24, perDay=10, playoffs={"date": "2026-10-11", "time": "16:00", "gap": 0}).status_code == 400)
+A(type="resetTournament")
+
 # moving matches
 A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
 ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]

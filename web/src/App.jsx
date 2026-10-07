@@ -470,7 +470,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
 }
 
 function Schedule({ T, Name, admin, act, tm }) {
-  const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true })
+  const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true, pDate: '', pTime: '16:00', pGap: 45 })
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
@@ -492,7 +492,14 @@ function Schedule({ T, Name, admin, act, tm }) {
             <label className="mut">Minutes between matches<br /><input type="number" value={f.gap} onChange={e => setF({ ...f, gap: e.target.value })} style={{ width: 100 }} /></label>
             <label className="mut">Matches per day<br /><input type="number" value={f.perDay} onChange={e => setF({ ...f, perDay: e.target.value })} style={{ width: 100 }} /></label>
             <label className="mut" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={f.playoffs} onChange={e => setF({ ...f, playoffs: e.target.checked })} />Also schedule the 4 playoff matches after the league</label>
-            <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', ...f })}>Fill schedule</button>
+            {f.playoffs && (
+              <>
+                <label className="mut">Knockout day (blank = right after the league)<br /><input type="date" value={f.pDate} onChange={e => setF({ ...f, pDate: e.target.value })} /></label>
+                <label className="mut">First knockout<br /><input type="time" value={f.pTime} onChange={e => setF({ ...f, pTime: e.target.value })} /></label>
+                <label className="mut">Minutes between knockouts<br /><input type="number" value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} style={{ width: 100 }} /></label>
+              </>
+            )}
+            <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', date: f.date, time: f.time, gap: f.gap, perDay: f.perDay, playoffs: f.playoffs && f.pDate ? { date: f.pDate, time: f.pTime, gap: f.pGap } : f.playoffs })}>Fill schedule</button>
           </div>
           {!T.matches.length && <p className="mut">Create the fixtures first.</p>}
         </div>

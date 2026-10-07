@@ -139,7 +139,8 @@ def set_schedule(T, key, when, court=""):
 
 def auto_schedule(T, date, time, gap, per_day, playoffs=False):
     """Fill league matches in order: per_day matches a day, the first at `time`, then every `gap` minutes. Courts are kept.
-    With playoffs=True the four playoff matches (Qualifier 1, Eliminator, Qualifier 2, Final) continue the same sequence."""
+    playoffs=True: the four playoff matches (Qualifier 1, Eliminator, Qualifier 2, Final) continue the same sequence.
+    playoffs={"date", "time", "gap"}: they are scheduled separately, e.g. all knockouts on one afternoon."""
     try:
         start = datetime.datetime.strptime(f"{date}T{time}", FORMAT)
         gap, per_day = int(gap), int(per_day)
@@ -149,10 +150,22 @@ def auto_schedule(T, date, time, gap, per_day, playoffs=False):
         raise ValueError("Create the fixtures first")
     if not (1 <= gap <= 600 and 1 <= per_day <= 50):
         raise ValueError("Minutes between matches must be 1-600 and matches per day 1-50")
-    keys = [m["id"] for m in T["matches"]] + (list(DEPENDS) if playoffs else [])
-    for i, k in enumerate(keys):
-        when = start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap)
+    def put(k, when):
         T["schedule"][k] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(k, {}).get("court", "")}
+
+    keys = [m["id"] for m in T["matches"]] + (list(DEPENDS) if playoffs is True else [])
+    for i, k in enumerate(keys):
+        put(k, start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap))
+    if isinstance(playoffs, dict):  # knockouts on their own day/time: Qualifier 1, Eliminator, Qualifier 2, Final one after another
+        try:
+            p0 = datetime.datetime.strptime(f"{playoffs['date']}T{playoffs['time']}", FORMAT)
+            pgap = int(playoffs["gap"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Enter the knockout date, start time and minutes between knockout matches")
+        if not 1 <= pgap <= 600:
+            raise ValueError("Minutes between knockout matches must be 1-600")
+        for i, k in enumerate(DEPENDS):
+            put(k, p0 + datetime.timedelta(minutes=i * pgap))
 
 
 def _known(T, key):
