@@ -67,7 +67,10 @@ def check_storage():
         except Exception as e:
             raise RuntimeError(f"Supabase can be read but NOT written: {e}. Use the service_role (secret) key in SUPABASE_SERVICE_KEY, not the anon/publishable key.") from None
     elif os.environ.get("RENDER"):
-        raise RuntimeError("Running on Render without SUPABASE_URL / SUPABASE_SERVICE_KEY: data would be lost on every restart. Set both in the service's Environment settings.")
+        seen = {k: ("empty" if not v.strip() else f"set, {len(v)} chars") for k, v in os.environ.items() if "SUPA" in k.upper() or "SERVICE_KEY" in k.upper()}
+        raise RuntimeError("Running on Render without a usable SUPABASE_URL: data would be lost on every restart. "
+                           f"SUPABASE_URL is {'EMPTY' if 'SUPABASE_URL' in os.environ else 'MISSING'}. Variables Render passed that look related (names only): {seen or 'none'}. "
+                           "Add SUPABASE_URL and SUPABASE_SERVICE_KEY exactly as written, no quotes or spaces, under this service's Environment tab.")
 
 
 S = load() or fresh()
