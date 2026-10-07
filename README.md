@@ -2,20 +2,34 @@
 
 The official **player auction and tournament manager** for the Symbiosis Volleyball League, designed and built by **Ishan Sinha (Batch 23-27)**.
 
-The admin runs the auction and the tournament from one screen. The 8 team captains and any spectators watch the same live view on their own devices: bids, purses, squads, standings, schedule and the qualifier graph all update instantly.
+The admin runs the auction and the tournament from one screen. The team captains and any spectators watch the same live view on their own devices: bids, purses, squads, standings, the schedule and the qualifier graph all update instantly.
 
 **Stack:** Python (FastAPI) backend · React (Vite) frontend · live updates over Server-Sent Events · data in Supabase (or a local JSON file when running on your own computer).
 
+## How it is hosted
+
+```
+Visitor's browser ──► Netlify  (the web page: always on, opens instantly)
+        │
+        └──────────► Render    (the server: auction + tournament logic, live feed)
+                         │
+                         └───► Supabase  (the saved data)
+```
+
+- **Netlify** only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen.
+- **Render** runs the server. It can also serve the page itself, so Netlify is optional.
+- **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
+
 ---
 
-The login page shows the team logos as a downward triangle (tap yours to enter), with **Spectator** and **Admin** cards underneath.
+## Logging in
 
-## Who can do what
+The login page shows the team logos as a **downward triangle** (tap yours to enter), with **Spectator** and **Admin** cards underneath.
 
 | Role | How they enter | What they can do |
 |---|---|---|
 | **Admin** | **Admin** card, then username + password | Everything: run the auction, import players, enter results, schedule, undo |
-| **Team captain** | Tap their team on the login page (no password) | View only. Their own team is highlighted |
+| **Team captain** | Tap their team (no password) | View only. Their own team is highlighted |
 | **Spectator** | **Spectator** card, or open `https://<your-site>/#watch` | View only. Sees everything a captain sees |
 
 Every action is checked on the server, so view-only roles cannot change anything even by sending requests by hand.
@@ -28,12 +42,13 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Prices in words:** shown as "₹ 1 Lakh 35 Thousand", never raw digits.
 - **Purses:** every team starts with ₹20 Lakh. A bid can never exceed a team's remaining purse. Optional maximum squad size.
 - **Tiered bid steps:** starting price ₹20,000; +₹20,000 below ₹1 Lakh, +₹35,000 from ₹1 Lakh to ₹3 Lakh, +₹50,000 from ₹3 Lakh. Base price, steps and limits are editable.
-- **Selling:** tap a team to bid, then **SOLD** or **UNSOLD**. Or **Sell directly** to give a player to a team for any agreed amount. Undo the last bid, or send the player back to the pool.
+- **Selling:** tap a team to bid, then **SOLD** or **UNSOLD**. Or **Sell directly** to give a player to a team for any agreed amount. Undo the last bid, or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
 - **Unsold list:** the admin can assign any unsold player to a team later, or return them all to the pool.
 - **Highest bid, male and female:** two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
-- **Bid history:** the stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list with the winning bid marked, for everyone. Up to 100 bids per player are kept; undo removes a bid from the list; it is cleared by reset or removing the player.
+- **Bid history:** the stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list with the winning bid marked, for everyone. Up to 100 bids per player are kept; undo removes a bid from the list; reset or removing the player clears it.
 - **Celebration:** a full-screen SOLD / UNSOLD overlay with confetti on every connected device.
 - **Team boxes:** each team's captain, purse left, amount spent and every player bought with the price paid.
+- **Live log:** a running list of what happened (admin can clear it).
 
 ## Players
 
@@ -59,13 +74,16 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 
 ## Admin extras
 
-- **Undo / redo:** **↶ Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **↷ Redo** puts it back. Covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
+- **Undo / redo:** **↶ Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **↷ Redo** puts it back. Covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
 - **Teams:** edit team names, captains and purses; upload a team logo (default logos for four teams ship in `web/public/teams/`).
 - **Rules:** edit bid steps, base price, squad limit, tournament scoring and set formats.
-- **Live log:** the activity log on the Auction page has a **Clear log** button (admin). It only empties the log; sales, purses and results are untouched, and it can be undone.
-- **Loading screens:** a bouncing volleyball shows wherever the app waits: at start-up while a sleeping server wakes, while connecting after login, while the team list loads, while signing in, as a small "Working…" pill for any slow action, and as "Reconnecting…" if the live connection drops (it reconnects by itself).
+- **Clear log:** empties the live log only; sales, purses and results are untouched.
 - **Reset:** reset the auction, or reset the tournament, each behind a confirmation.
 - **Storage warning:** a red bar appears for the admin if saving to the database fails.
+
+## Loading screens
+
+A bouncing volleyball shows wherever the app waits: at start-up while a sleeping server wakes, while connecting after login, while the team list loads, while signing in, as a small "Working…" pill for any slow action, and as "Reconnecting…" if the live connection drops (it reconnects by itself).
 
 ---
 
@@ -82,7 +100,6 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000
 Open http://localhost:8000. For other devices on the same Wi-Fi use `http://<your-pc-ip>:8000`.
 
 - Without Supabase settings the app saves to `state.json` in the project folder. Delete it to start a completely fresh auction.
-- The admin password is set with the `ADMIN_PASSWORD` environment variable the first time the app starts with no saved data (default `admin123`; change it in Admin, or set the variable, before sharing the link).
 - While working on the frontend, run `npm run dev` inside `web` (it proxies `/api` to port 8000).
 
 ## Adding the players
@@ -103,35 +120,44 @@ Photos come from the Drive links in the registration sheet. Keep Google Drive sh
 
 ---
 
-## Deploy (Render + Supabase, free)
+## Deploy
 
-1. **Supabase:** create a project, open **SQL Editor**, run `supabase.sql`. From Project Settings → API copy the **Project URL** and the **service_role (secret)** key. Never use the anon/publishable key and never commit the secret key.
-2. **Render:** New → Blueprint from this GitHub repo (it reads `render.yaml`). Set three environment variables:
-   - `SUPABASE_URL`: the project address, e.g. `https://abcdxyz.supabase.co`
-   - `SUPABASE_SERVICE_KEY`: the service_role secret key
-   - `ADMIN_PASSWORD`: your admin password
-3. The built frontend (`web/dist`) is committed, so Render needs no Node build. After changing the frontend, run `npm run build` in `web` and commit `web/dist`.
+### 1. Supabase (the data)
 
-Render's free service sleeps after about 15 minutes with no visitors (the first load can then take about a minute), so open the site a few minutes before each session.
+Create a project, open **SQL Editor**, run `supabase.sql`. From Project Settings → API copy the **Project URL** and the **service_role (secret)** key. Never use the anon/publishable key and never commit the secret key.
 
-### Optional: Netlify for the web page (no waiting screen)
+### 2. Render (the server)
 
-Render's free server sleeps, and while it wakes the visitor would otherwise see Render's own loading screen. To avoid that, host only the web page on Netlify (always on) and keep the server on Render:
+New → Blueprint from this GitHub repo (it reads `render.yaml`), then set these environment variables:
 
-1. **Netlify:** New site from Git, pick this repo (`netlify.toml` sets the build). Under Site settings → Environment variables add `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash), then deploy.
-2. **Render:** add the environment variable `CORS_ORIGINS` = your Netlify address, e.g. `https://symbiosis-volleyball-league.netlify.app`, then redeploy.
-   Capitals, quotes, spaces and a trailing slash are ignored. Use `*` to allow any page. Open `https://<render-site>/api/health`: its `cors` list shows exactly which addresses the server accepts.
-3. Share the Netlify address. The page opens instantly; if the server is asleep a bouncing volleyball shows "Warming up the court…" and the login appears on its own as soon as the server answers. To keep the server awake during an event you can also ping `https://<render-site>/api/health` every 5 minutes with a free uptime monitor.
+| Variable | Value | Needed |
+|---|---|---|
+| `SUPABASE_URL` | project address, e.g. `https://abcdxyz.supabase.co` | always |
+| `SUPABASE_SERVICE_KEY` | the service_role secret key | always |
+| `ADMIN_PASSWORD` | your admin password | always |
+| `CORS_ORIGINS` | your Netlify address, e.g. `https://symbiosis-volleyball-league.netlify.app` | only with Netlify |
 
-Without `VITE_API` the page talks to the server it was loaded from, exactly as before.
+For `CORS_ORIGINS`, capitals, quotes, spaces and a trailing slash are ignored, a missing `https://` is added, several addresses can be separated by commas, and `*` allows any page.
+
+The built frontend (`web/dist`) is committed, so Render needs no Node build. After changing the frontend, run `npm run build` in `web` and commit `web/dist`.
+
+Render's free service sleeps after about 15 minutes with no visitors, and the first request after that can take about a minute. To keep it awake during an event, a free uptime monitor can open `https://<render-site>/api/health` every 5 minutes.
+
+### 3. Netlify (the web page, optional but recommended)
+
+Without Netlify, a visitor to a sleeping Render server first sees Render's own loading screen. With it, the page opens instantly and shows the volleyball while the server wakes.
+
+1. **Netlify:** New site from Git, pick this repo (`netlify.toml` sets the build). Under Site configuration → Environment variables add `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash; leave "Contains secret values" unticked), then deploy.
+2. **Render:** set `CORS_ORIGINS` to the Netlify address (table above) and save.
+3. Share the Netlify address. The spectator link is `https://<netlify-site>/#watch`.
+
+`VITE_API` is built into the page, so after changing it use **Deploys → Trigger deploy**. Without `VITE_API` the page talks to the server it was loaded from.
 
 ### If something looks wrong
 
-Open `https://<your-site>/api/health`. It shows where data is saved (`supabase` or `file`) and the last save error.
-
-The app refuses to start, with a clear message in the logs, if:
-- it runs on Render without `SUPABASE_URL`, or
-- Supabase can be read but not written. This almost always means the anon/publishable key was used instead of the service_role key.
+- **Stuck on the volleyball:** open `https://<render-site>/api/health`. If it answers, the server is fine and the cause is `CORS_ORIGINS` (its `cors` list shows exactly which addresses the server accepts) or `VITE_API` (wrong or missing, or not redeployed).
+- **Data disappears after the site sleeps:** `/api/health` shows `"storage": "supabase"` when saving works, and the last save error otherwise.
+- **The app refuses to start** (the reason is in the Render logs) if it runs on Render without `SUPABASE_URL`, or if Supabase can be read but not written. The second case almost always means the anon/publishable key was used instead of the service_role key.
 
 ---
 
@@ -143,27 +169,26 @@ All tests run without a server and use a temporary state, so they never touch re
 python test_main.py        # smoke test of the auction flow
 python test_edges.py       # permissions, purses, increments, imports, logos, spectator
 python test_tournament.py  # fixtures, points, knockouts, schedule, moves, swaps, numbering
-python test_undo.py        # undo / redo
+python test_undo.py        # undo / redo, clear log
+python test_bids.py        # bid history
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
 python test_cors.py        # lets a page hosted on Netlify call the server
-python test_bids.py        # bid history
-python test_cors.py        # allows the Netlify page to call the server
 ```
 
 ## Project layout
 
 ```
-main.py            FastAPI app: logins, auction rules, import, live feed, undo, storage
+main.py            FastAPI app: logins, auction rules, import, live feed, undo, bid history, storage
 tournament.py      Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
 requirements.txt   Python dependencies
 render.yaml        Render service definition
+netlify.toml       Netlify build for the web page
 supabase.sql       One-time database table
 web/src/App.jsx    React UI: login, auction, players, teams, tournament, admin
-web/src/Boot.jsx   Start-up check: shows the bouncing volleyball while the server wakes
-netlify.toml       Optional Netlify build for the web page
+web/src/Boot.jsx   Start-up check and the bouncing-volleyball loaders
 web/src/style.css  Styling
 web/public/        League logo and default team logos
-web/dist/          Built frontend (committed so Render needs no Node)
+web/dist/          Built frontend (committed so Render needs no Node build)
 test_*.py          Tests (see above)
 CHANGELOG.md       What was built, in order
 LICENSE            All rights reserved
