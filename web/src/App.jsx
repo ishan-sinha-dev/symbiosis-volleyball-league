@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { API } from './Boot.jsx'
 
 // 135000 -> "1 Lakh 35 Thousand" (amounts are shown in words, not digits)
 const inr = n => {
@@ -18,7 +19,7 @@ const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpper
 const hue = n => `hsl(${[...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 55% 42%)`
 
 async function post(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const r = await fetch(API + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const d = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(d.detail || 'Error')
   return d
@@ -67,7 +68,7 @@ function Dialog() {
 
 function Login({ onLogin }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false)
-  useEffect(() => { fetch('/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
+  useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
   const go = async (url, body) => {
     try { const a = await post(url, body); localStorage.svl = JSON.stringify(a); onLogin(a) }
     catch (x) { setErr(x.message) }
@@ -110,7 +111,7 @@ export default function App() {
 
   useEffect(() => {
     if (!auth) return
-    const es = new EventSource('/api/events?token=' + auth.token)
+    const es = new EventSource(API + '/api/events?token=' + auth.token)
     es.onmessage = e => {
       const d = JSON.parse(e.data), l = d.log[d.log.length - 1]
       if (l && lastLog.current !== null && d.logCount > lastLog.current && /^(SOLD|UNSOLD)/.test(l.m)) setFlash(l.m)  // only a NEW entry, never an old one brought back by undo

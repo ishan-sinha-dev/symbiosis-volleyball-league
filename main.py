@@ -4,6 +4,7 @@ import tournament as tn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.cors import CORSMiddleware
 
 FILE = os.path.join(os.path.dirname(__file__), "state.json")
 SB_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")  # set SUPABASE_URL + SUPABASE_SERVICE_KEY to keep the auction in Supabase instead of state.json
@@ -385,6 +386,10 @@ def act(role, me, b):
 
 
 app = FastAPI()
+# the page can be hosted elsewhere (e.g. Netlify): list its address(es), comma separated, in CORS_ORIGINS
+_origins = [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+if _origins:
+    app.add_middleware(CORSMiddleware, allow_origins=_origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 
 def new_token(a):

@@ -110,6 +110,16 @@ Photos come from the Drive links in the registration sheet. Keep Google Drive sh
 
 Render's free service sleeps after about 15 minutes with no visitors (the first load can then take about a minute), so open the site a few minutes before each session.
 
+### Optional: Netlify for the web page (no waiting screen)
+
+Render's free server sleeps, and while it wakes the visitor would otherwise see Render's own loading screen. To avoid that, host only the web page on Netlify (always on) and keep the server on Render:
+
+1. **Netlify:** New site from Git, pick this repo (`netlify.toml` sets the build). Under Site settings → Environment variables add `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash), then deploy.
+2. **Render:** add the environment variable `CORS_ORIGINS` = your Netlify address, e.g. `https://symbiosis-volleyball-league.netlify.app`, then redeploy.
+3. Share the Netlify address. The page opens instantly; if the server is asleep a bouncing volleyball shows "Warming up the court…" and the login appears on its own as soon as the server answers. To keep the server awake during an event you can also ping `https://<render-site>/api/health` every 5 minutes with a free uptime monitor.
+
+Without `VITE_API` the page talks to the server it was loaded from, exactly as before.
+
 ### If something looks wrong
 
 Open `https://<your-site>/api/health`. It shows where data is saved (`supabase` or `file`) and the last save error.
@@ -130,6 +140,8 @@ python test_edges.py       # permissions, purses, increments, imports, logos, sp
 python test_tournament.py  # fixtures, points, knockouts, schedule, moves, swaps, numbering
 python test_undo.py        # undo / redo
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
+python test_cors.py        # lets a page hosted on Netlify call the server
+python test_cors.py        # allows the Netlify page to call the server
 ```
 
 ## Project layout
@@ -141,6 +153,8 @@ requirements.txt   Python dependencies
 render.yaml        Render service definition
 supabase.sql       One-time database table
 web/src/App.jsx    React UI: login, auction, players, teams, tournament, admin
+web/src/Boot.jsx   Start-up check: shows the bouncing volleyball while the server wakes
+netlify.toml       Optional Netlify build for the web page
 web/src/style.css  Styling
 web/public/        League logo and default team logos
 web/dist/          Built frontend (committed so Render needs no Node)
