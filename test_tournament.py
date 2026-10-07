@@ -74,6 +74,28 @@ A(type="setResult", match=last["id"], sa=0, sb=2)   # ids[0] is "a" (lower index
 v = view()
 ok("seeding change wipes playoff results", all(n["sa"] is None for n in v["playoffs"]))
 
+# schedule
+A(type="resetTournament"); A(type="genFixtures")
+mid = T()["matches"][0]["id"]
+ok("captain cannot schedule", c.post("/api/act", json={"token": cap, "type": "setSchedule", "match": mid, "when": "2026-11-01T10:00"}).status_code == 400)
+ok("set a match date/time/court", A(type="setSchedule", match=mid, when="2026-11-01T10:00", court="Court 1").status_code == 200 and view()["schedule"][mid] == {"when": "2026-11-01T10:00", "court": "Court 1"})
+ok("bad dates refused", all(A(type="setSchedule", match=mid, when=w).status_code == 400 for w in ["tomorrow", "2026-13-01T10:00", "2026-11-01 10:00", "2026-02-30T10:00"]))
+ok("unknown match refused", A(type="setSchedule", match="L99", when="2026-11-01T10:00").status_code == 400)
+ok("playoff matches can be scheduled too", A(type="setSchedule", match="final", when="2026-11-10T18:00", court="Centre").status_code == 200)
+ok("clearing removes it", A(type="setSchedule", match=mid, when="", court="").status_code == 200 and mid not in view()["schedule"])
+ok("auto schedule: 4 a day, 90 min apart", A(type="autoSchedule", date="2026-11-01", time="10:00", gap=90, perDay=4).status_code == 200)
+sc = view()["schedule"]; ms = T()["matches"]
+ok("first day 10:00, 11:30, 13:00, 14:30", [sc[m["id"]]["when"] for m in ms[:4]] == ["2026-11-01T10:00", "2026-11-01T11:30", "2026-11-01T13:00", "2026-11-01T14:30"])
+ok("fifth match starts day 2 at 10:00, last on day 7", sc[ms[4]["id"]]["when"] == "2026-11-02T10:00" and sc[ms[27]["id"]]["when"] == "2026-11-07T14:30")
+ok("auto schedule input checked", all(A(type="autoSchedule", **kw).status_code == 400 for kw in [dict(date="", time="10:00", gap=60, perDay=4), dict(date="2026-11-01", time="10:00", gap=0, perDay=4), dict(date="2026-11-01", time="10:00", gap=60, perDay="x")]))
+A(type="setSchedule", match=ms[0]["id"], when=sc[ms[0]["id"]]["when"], court="Court 2")
+A(type="autoSchedule", date="2026-12-01", time="09:00", gap=60, perDay=7)
+ok("auto schedule keeps courts", T()["schedule"][ms[0]["id"]]["court"] == "Court 2")
+A(type="genFixtures")
+ok("new fixtures drop league dates but keep playoff dates", ms[0]["id"] not in T()["schedule"] and "final" in T()["schedule"])
+A(type="resetTournament")
+ok("reset clears the schedule", T()["schedule"] == {})
+
 # settings
 ok("custom points", A(type="tournamentSettings", matchWin=3, setWin=0, setLoss=0, setsToWin=3).status_code == 200 and T()["settings"]["matchWin"] == 3)
 ok("bad settings refused", A(type="tournamentSettings", matchWin="abc").status_code == 400 and A(type="tournamentSettings", setsToWin=0).status_code == 400)

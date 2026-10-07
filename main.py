@@ -55,6 +55,7 @@ def save():
 
 S = load() or fresh()
 S.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
+S["tournament"].setdefault("schedule", {})
 
 
 def inc(b):
@@ -310,15 +311,22 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
                 T["matches"], T["playoffs"] = tn.fixtures(ids), {}
+                T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.DEPENDS}  # old league dates no longer match the new fixtures
                 return f"Created {len(T['matches'])} fixtures"
             if t == "resetTournament":
-                T["matches"], T["playoffs"] = [], {}
+                T["matches"], T["playoffs"], T["schedule"] = [], {}, {}
                 return "Tournament reset"
+            if t == "setSchedule":
+                tn.set_schedule(T, b.get("match"), b.get("when"), b.get("court"))
+                return "Schedule saved"
+            if t == "autoSchedule":
+                tn.auto_schedule(T, b.get("date"), b.get("time"), b.get("gap"), b.get("perDay"))
+                return "League schedule created"
             if t == "tournamentSettings":
                 tn.update_settings(T, **{k: b.get(k) for k in tn.DEFAULTS})
                 return "Tournament settings saved"

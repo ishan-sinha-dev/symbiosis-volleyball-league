@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -336,6 +336,10 @@ function Teams({ s, admin, act, col }) {
 }
 
 // ---------------- Tournament: standings, fixtures, playoff graph, format ----------------
+// "2026-10-07T14:30" is a wall-clock time in the venue's timezone; no timezone conversion is wanted
+const fmtDay = w => new Date(w.slice(0, 10) + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+const fmtTime = w => new Date('2000-01-01T' + w.slice(11, 16)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+const fmtWhen = w => `${fmtDay(w).replace(/, \d{4}$/, '')}, ${fmtTime(w)}`
 const inrPts = n => (n > 0 ? '+' : '') + n
 
 function ScoreEntry({ k, a, b, sa, sb, act }) {
@@ -357,7 +361,7 @@ function Tournament({ s, act, admin }) {
   const T = s.tournament, st = T.settings, tm = id => s.teams.find(t => t.id === id)
   const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
   const played = T.matches.filter(m => m.sa != null).length
-  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['playoffs', 'Qualifier graph'], ['format', 'Format']]
+  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['format', 'Format']]
   return (
     <>
       <div className="row" style={{ marginBottom: 14 }}>
@@ -392,12 +396,14 @@ function Tournament({ s, act, admin }) {
             <div key={r}>
               <h3>Round {r}</h3>
               <div className="grid">
-                {T.matches.filter(m => m.round === r).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} />)}
+                {T.matches.filter(m => m.round === r).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} />)}
               </div>
             </div>
           ))}
         </>
       )}
+
+      {view === 'schedule' && <Schedule T={T} Name={Name} admin={admin} act={act} />}
 
       {view === 'playoffs' && <Bracket T={T} Name={Name} admin={admin} act={act} tm={tm} />}
 
@@ -418,13 +424,77 @@ function Tournament({ s, act, admin }) {
   )
 }
 
-function MatchCard({ m, Name, admin, act }) {
+function ScheduleRow({ it, Name, admin, act }) {
+  const [when, setWhen] = useState(it.when || ''), [court, setCourt] = useState(it.court || '')
+  useEffect(() => { setWhen(it.when || ''); setCourt(it.court || '') }, [it.when, it.court])
+  const done = it.sa != null
+  return (
+    <div className="card sched">
+      <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}{it.court && ` · ${it.court}`}</div>
+      <div className="row" style={{ gap: 10, margin: '4px 0' }}>
+        <Name id={it.a} label={it.aLabel} /><b>{done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
+      </div>
+      {admin && (
+        <div className="row" style={{ marginTop: 6 }}>
+          <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
+          <input placeholder="Court / venue" value={court} onChange={e => setCourt(e.target.value)} style={{ width: 130 }} />
+          <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when, court })}>Save</button>
+          {(it.when || it.court) && <button onClick={() => act({ type: 'setSchedule', match: it.key, when: '', court: '' })}>Clear</button>}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Schedule({ T, Name, admin, act }) {
+  const [f, setF] = useState({ date: '', time: '10:00', gap: 60, perDay: 4 })
+  const items = [
+    ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
+    ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
+  ].map(i => ({ ...i, ...(T.schedule[i.key] || {}) }))
+  const dated = items.filter(i => i.when).sort((x, y) => x.when.localeCompare(y.when))
+  const days = [...new Set(dated.map(i => i.when.slice(0, 10)))]
+  const open = items.filter(i => !i.when)
+  return (
+    <>
+      {admin && (
+        <div className="card" style={{ marginBottom: 14 }}>
+          <b>Auto-fill the league schedule</b>
+          <p className="mut">Gives every league match a date and time in order: the first match of each day starts at the time you choose, then one every few minutes. You can adjust any match afterwards. Playoff matches are scheduled below.</p>
+          <div className="row">
+            <label className="mut">Start date<br /><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
+            <label className="mut">First match<br /><input type="time" value={f.time} onChange={e => setF({ ...f, time: e.target.value })} /></label>
+            <label className="mut">Minutes between matches<br /><input type="number" value={f.gap} onChange={e => setF({ ...f, gap: e.target.value })} style={{ width: 100 }} /></label>
+            <label className="mut">Matches per day<br /><input type="number" value={f.perDay} onChange={e => setF({ ...f, perDay: e.target.value })} style={{ width: 100 }} /></label>
+            <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', ...f })}>Fill schedule</button>
+          </div>
+          {!T.matches.length && <p className="mut">Create the fixtures first.</p>}
+        </div>
+      )}
+      {!items.length && <div className="card mut">No matches yet.</div>}
+      {days.map(d => (
+        <div key={d}>
+          <h3>📅 {fmtDay(d + 'T00:00')}</h3>
+          <div className="grid">{dated.filter(i => i.when.startsWith(d)).map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} />)}</div>
+        </div>
+      ))}
+      {open.length > 0 && (
+        <>
+          <h3>To be scheduled</h3>
+          <div className="grid">{open.map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} />)}</div>
+        </>
+      )}
+    </>
+  )
+}
+
+function MatchCard({ m, Name, admin, act, sched }) {
   const done = m.sa != null
   return (
     <div className="card match">
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : '-'}</b></div>
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'} · {m.id}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'} · {m.id}{sched?.when && ` · 📅 ${fmtWhen(sched.when)}`}{sched?.court && ` · ${sched.court}`}</div>
       {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
     </div>
   )

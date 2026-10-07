@@ -103,3 +103,5 @@ input.score { width:56px; text-align:center }
 .blabel { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--acc); margin-bottom:4px }
 
 .card .std { display:table; width:100% }
+
+.sched input[type=datetime-local] { max-width:210px }

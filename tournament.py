@@ -1,4 +1,5 @@
-"""Tournament logic: round-robin fixtures, standings and the IPL-style playoff graph. Pure functions on a plain dict, no web code."""
+"""Tournament logic: round-robin fixtures, schedule, standings and the IPL-style playoff graph. Pure functions on a plain dict, no web code."""
+import datetime
 
 DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2}  # points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost
 # playoff match -> later matches that depend on its winner/loser
@@ -6,7 +7,7 @@ DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "fin
 
 
 def new():
-    return {"settings": dict(DEFAULTS), "matches": [], "playoffs": {}}
+    return {"settings": dict(DEFAULTS), "matches": [], "playoffs": {}, "schedule": {}}
 
 
 def fixtures(ids):
@@ -117,6 +118,41 @@ def clear_result(T, ids, key):
     T["playoffs"].clear()
 
 
+FORMAT = "%Y-%m-%dT%H:%M"
+
+
+def set_schedule(T, key, when, court=""):
+    """Date/time (and optional court) for one match; key is a league match id or a playoff key. Empty values clear it."""
+    if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):
+        raise ValueError("No such match")
+    when, court = (when or "").strip(), (court or "").strip()[:40]
+    if when:
+        try:
+            datetime.datetime.strptime(when, FORMAT)
+        except ValueError:
+            raise ValueError("Pick a valid date and time")
+    if when or court:
+        T["schedule"][key] = {"when": when, "court": court}
+    else:
+        T["schedule"].pop(key, None)
+
+
+def auto_schedule(T, date, time, gap, per_day):
+    """Fill league matches in order: per_day matches a day, the first at `time`, then every `gap` minutes. Courts are kept."""
+    try:
+        start = datetime.datetime.strptime(f"{date}T{time}", FORMAT)
+        gap, per_day = int(gap), int(per_day)
+    except (TypeError, ValueError):
+        raise ValueError("Enter a start date, a start time, minutes between matches and matches per day")
+    if not T["matches"]:
+        raise ValueError("Create the fixtures first")
+    if not (1 <= gap <= 600 and 1 <= per_day <= 50):
+        raise ValueError("Minutes between matches must be 1-600 and matches per day 1-50")
+    for i, m in enumerate(T["matches"]):
+        when = start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap)
+        T["schedule"][m["id"]] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(m["id"], {}).get("court", "")}
+
+
 def update_settings(T, **kw):
     for k in DEFAULTS:
         if kw.get(k) not in (None, ""):
@@ -132,4 +168,4 @@ def view(T, ids):
     po = playoffs(T, ids)
     final = po[3]
     return {"settings": T["settings"], "matches": T["matches"], "standings": standings(T, ids), "playoffs": po,
-            "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
+            "schedule": T.get("schedule", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
