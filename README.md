@@ -19,6 +19,10 @@ The official player-auction web app for the **Symbiosis Volleyball League**, des
 - **Teams tab.** Each team's captain, purse left, amount spent and squad with the price paid for each player. Admin can release a player (price is refunded).
 - **Admin tab.** Import players from CSV, add or delete players, edit team names, captains, passwords and purses, edit bid rules, reset the auction.
 
+## Spectator page
+
+Anyone can watch without a password: tap **Spectator** on the login page, or share `https://<your-site>/#watch`, which opens it straight away. It shows everything a captain sees (auction, players, teams, standings, schedule, qualifier graph) and nothing can be changed.
+
 ## Undo / redo (admin)
 
 Every admin change (bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, resets) can be taken back with **↶ Undo** in the header, which is on every screen and shows what it will undo; **↷ Redo** puts it back. The last 50 changes are kept while the server is running (the list is cleared if the server restarts or sleeps). Logins and the admin password are never rolled back.

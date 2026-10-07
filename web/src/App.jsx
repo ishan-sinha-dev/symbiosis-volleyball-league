@@ -76,9 +76,10 @@ function Login({ onLogin }) {
     <div className="card login" style={{ maxWidth: 560 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <span className="mut">Tap your team to enter</span>
+      <span className="mut">Tap your team to enter, or watch as a spectator</span>
       <div className="teampick">
         {teams.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
+        <button onClick={() => go('/api/enter', { viewer: true })}><span className="avatar sm" style={{ '--c': '#3b4a7a', display: 'inline-grid', width: 64, height: 64, fontSize: 28 }}>👀</span><b>Spectator</b><small className="mut">see everything</small></button>
       </div>
       <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
       {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
@@ -99,9 +100,9 @@ function Confetti({ color }) {
 }
 
 export default function App() {
-  const [auth, setAuth] = useState(load), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false)
+  const [auth, setAuth] = useState(() => load() || (location.hash === '#watch' ? { token: 'viewer', role: 'viewer' } : null)), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false)
   const lastLog = useRef(null)
-  const logout = () => { delete localStorage.svl; setAuth(null); setS(null) }
+  const logout = () => { delete localStorage.svl; setAuth(null); setS(null); setTab('auction'); setMenu(false) }
 
   useEffect(() => {
     if (!auth) return
@@ -142,7 +143,7 @@ export default function App() {
             <button className="undo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}>↷ Redo</button>
           </>
         )}
-        <span className="chip">{admin ? '🎙️ Admin' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
+        <span className="chip">{admin ? '🎙️ Admin' : !me ? '👀 Spectator' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
         <button onClick={logout}>Logout</button>
       </header>
       <button className="menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>☰ {tab[0].toUpperCase() + tab.slice(1)}</button>
@@ -152,7 +153,7 @@ export default function App() {
         {tab === 'players' && <Players {...P} goAuction={goAuction} />}
         {tab === 'teams' && <Teams {...P} />}
         {tab === 'tournament' && <Tournament {...P} />}
-        {tab === 'admin' && <Admin {...P} />}
+        {tab === 'admin' && admin && <Admin {...P} />}
       </main>
       <Dialog />
       {admin && s.storage && (s.storage.error || (s.storage.kind === 'file' && !/^(localhost|127\.)/.test(location.hostname))) && (

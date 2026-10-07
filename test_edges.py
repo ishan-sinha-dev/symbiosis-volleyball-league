@@ -36,6 +36,11 @@ ok("teams cannot use admin login", code(c.post("/api/login", json={"user": "setp
 ok("login empty", code(c.post("/api/login", json={}), 401))
 ok("team enters without password", code(c.post("/api/enter", json={"team": "aces"}), 200))
 ok("unknown team cannot enter", code(c.post("/api/enter", json={"team": "zzz"}), 400) and code(c.post("/api/enter", json={}), 400))
+v = c.post("/api/enter", json={"viewer": True}).json()
+ok("spectator enters with one tap, no team", v == {"token": "viewer", "role": "viewer"})
+for typ in ("bid", "start", "sold", "unsold", "undo", "assign", "resetAll", "settings", "import", "team", "release", "withdraw", "repool", "addPlayer", "delPlayer", "clearPlayers", "genFixtures", "setResult", "setSchedule", "undoLast"):
+    ok(f"spectator blocked: {typ}", c.post("/api/act", json={"token": "viewer", "type": typ}).status_code == 400)
+ok("spectator sees the captain view (no admin data)", main.view(False)["admin"] is None and main.view(False)["storage"] is None and main.view(False)["undo"] is None)
 ok("public team list", len(c.get("/api/teams").json()) == 8)
 ok("team token has no admin rights", code(c.post("/api/act", json={"token": cap, "type": "resetAll"}), 400))
 ok("events bad token", code(c.get("/api/events?token=zzz"), 401))

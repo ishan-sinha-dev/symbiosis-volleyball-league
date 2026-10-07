@@ -410,11 +410,18 @@ def teams():
 
 @app.post("/api/enter")  # captains enter their (view-only) team screen without a password
 def enter(b: dict):
+    if b.get("viewer"):  # spectator: same one-tap entry as a captain, but not tied to a team
+        return {"token": VIEWER, "role": "viewer"}
     tm = team(b.get("team")) or fail("Unknown team")
     return new_token({"role": "team", "id": tm["id"]})
 
 
+VIEWER = "viewer"  # fixed token for the read-only spectator page: it can see everything a captain sees and change nothing
+
+
 def who(tok):
+    if tok == VIEWER:
+        return {"role": "viewer"}
     a = S["tokens"].get(tok)
     if not a:
         raise HTTPException(401, "Login again")
