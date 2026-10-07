@@ -8,13 +8,15 @@ The admin runs the auction and the tournament from one screen. The 8 team captai
 
 ---
 
+The login page shows the team logos as a downward triangle (tap yours to enter), with **Spectator** and **Admin** cards underneath.
+
 ## Who can do what
 
 | Role | How they enter | What they can do |
 |---|---|---|
-| **Admin** | Username + password (`Admin login`) | Everything: run the auction, import players, enter results, schedule, undo |
-| **Team captain** | Tap their team on the login page, no password | View only. Their own team is highlighted |
-| **Spectator** | `Spectator login` button, or open `https://<your-site>/#watch` | View only. Sees everything a captain sees |
+| **Admin** | **Admin** card, then username + password | Everything: run the auction, import players, enter results, schedule, undo |
+| **Team captain** | Tap their team on the login page (no password) | View only. Their own team is highlighted |
+| **Spectator** | **Spectator** card, or open `https://<your-site>/#watch` | View only. Sees everything a captain sees |
 
 Every action is checked on the server, so view-only roles cannot change anything even by sending requests by hand.
 

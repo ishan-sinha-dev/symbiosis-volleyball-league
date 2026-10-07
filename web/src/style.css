@@ -167,3 +167,14 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 @keyframes bounceSmall { 0%,100% { transform:translateY(-6px) } 50% { transform:translateY(2px) } }
 @keyframes spinBall { to { transform:rotate(360deg) } }
 @media (prefers-reduced-motion:reduce) { .inlineload .ball, .loadpill .ball { animation:none } }
+
+/* Spectator and Admin as cards under the team triangle */
+.choices { display:grid; gap:14px; width:100%; text-align:left }
+.choices.two { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.choice { display:flex; flex-direction:column; align-items:flex-start; gap:8px; padding:18px; border-radius:16px; border:2px solid var(--line); background:transparent; color:var(--fg); text-align:left; transition:.15s }
+.choice h3 { margin:4px 0 0; font-size:20px } .choice p { margin:0; font-size:13px; line-height:1.5; opacity:.85; flex:1 }
+.choice .cta { font-weight:800; font-size:14px; color:var(--acc) }
+.choice.admin { background:linear-gradient(160deg,#16223f,#0b1226) } .choice.admin.open { border-color:var(--acc) }
+.choice.watch { border-color:var(--fg) } .choice.watch:hover { background:rgba(255,255,255,.05) }
+.choice:hover { transform:translateY(-3px) }
+@media (max-width:640px) { .choices.two { grid-template-columns:1fr } }

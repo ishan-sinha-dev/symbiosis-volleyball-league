@@ -66,6 +66,12 @@ function Dialog() {
   )
 }
 
+const Icon = ({ d, size = 28 }) => <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+const ICONS = {
+  lock: <><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>,
+  eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
+}
+
 function Login({ onLogin }) {
   const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
   useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
@@ -75,7 +81,7 @@ function Login({ onLogin }) {
     catch (x) { setErr(x.message); setSigning(false) }
   }
   return (
-    <div className="card login" style={{ maxWidth: 680 }}>
+    <div className="card login" style={{ maxWidth: 720 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
       <span className="mut">Tap your team to enter</span>
@@ -89,9 +95,16 @@ function Login({ onLogin }) {
         ))}
       </div>
       <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
-      <button onClick={() => go('/api/enter', { viewer: true })}>Spectator login</button>
-      {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
-        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10 }}>
+      <div className="choices two">
+        <button className="choice watch" onClick={() => go('/api/enter', { viewer: true })}>
+          <Icon d={ICONS.eye} /><h3>Spectator</h3><p>Auction, standings, schedule and the qualifier graph. View only.</p><span className="cta">Watch ›</span>
+        </button>
+        <button className={'choice admin' + (adminOpen ? ' open' : '')} onClick={() => setAdminOpen(o => !o)}>
+          <Icon d={ICONS.lock} /><h3>Admin</h3><p>Run the auction, enter results and manage the schedule.</p><span className="cta">{adminOpen ? 'Hide login ‹' : 'Admin login ›'}</span>
+        </button>
+      </div>
+      {adminOpen && (
+        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 340, margin: '0 auto' }}>
           <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
           <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
           <button className="pri" style={{ padding: '9px 16px', fontSize: 14 }}>Enter the auction</button>
