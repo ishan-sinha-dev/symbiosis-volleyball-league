@@ -4,9 +4,26 @@ import datetime
 # league points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost; setsToWin = sets needed to win a league match (2 = best of 3)
 # knockouts: koSets = sets needed per playoff match (3 = best of 5); *SetPoints are the points each set is played to (shown on the Format page only)
 DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
-            "koSets": {"q1": 3, "elim": 2, "q2": 3, "final": 3}}
+            "koSets": {"q1": 3, "elim": 2, "q2": 3, "final": 3}, "format": "ipl"}
 # playoff match -> later matches that depend on its winner/loser
 DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "final": []}
+# playoff formats the admin can pick: the knockout matches each one plays and how many teams qualify.
+# "ipl" = Qualifier 1, Eliminator, Qualifier 2, Final (top 4); "semis" = two semi-finals (reusing q1/elim) and a Final (top 4); "final" = top 2 play the Final
+FORMATS = {"ipl": (["q1", "elim", "q2", "final"], 4), "semis": (["q1", "elim", "final"], 4), "final": (["final"], 2)}
+
+
+def fmt(T, n):
+    """The format in force for n teams: the admin's choice, or a straight Final when there are too few teams for it."""
+    f = T["settings"].get("format", "ipl")
+    return f if f in FORMATS and n >= 4 else "final"
+
+
+def _n(T):
+    return len({t for m in T["matches"] for t in (m["a"], m["b"])})
+
+
+def active(T, n=None):
+    return FORMATS[fmt(T, n or _n(T))][0]
 
 
 def new():
@@ -73,11 +90,13 @@ def league_done(T):
 
 def _seeds(T, ids):
     st = standings(T, ids)
-    return tuple(r["team"] for r in st[:4]) if league_done(T) and len(st) >= 4 else None
+    k = FORMATS[fmt(T, len(ids))][1]
+    return tuple(r["team"] for r in st[:k]) if league_done(T) and len(st) >= k else None
 
 
 def playoffs(T, ids):
-    top = _seeds(T, ids) or (None,) * 4
+    f = fmt(T, len(ids))
+    top = _seeds(T, ids) or (None,) * FORMATS[f][1]
     res = T["playoffs"]
 
     def node(key, label, a, b, la, lb):
@@ -88,6 +107,12 @@ def playoffs(T, ids):
             win, lose = (a, b) if sa > sb else (b, a)
         return {"setsToWin": T["settings"]["koSets"][key], "key": key, "label": label, "a": a, "b": b, "aLabel": la, "bLabel": lb, "sa": sa, "sb": sb, "winner": win, "loser": lose}
 
+    if f == "final":
+        return [node("final", "Final", top[0], top[1], "1st in table", "2nd in table")]
+    if f == "semis":
+        q1 = node("q1", "Semi-final 1", top[0], top[3], "1st in table", "4th in table")
+        el = node("elim", "Semi-final 2", top[1], top[2], "2nd in table", "3rd in table")
+        return [q1, el, node("final", "Final", q1["winner"], el["winner"], "Winner of Semi-final 1", "Winner of Semi-final 2")]
     q1 = node("q1", "Qualifier 1", top[0], top[1], "1st in table", "2nd in table")
     el = node("elim", "Eliminator", top[2], top[3], "3rd in table", "4th in table")
     q2 = node("q2", "Qualifier 2", q1["loser"], el["winner"], "Loser of Qualifier 1", "Winner of Eliminator")
@@ -107,6 +132,8 @@ def _score(T, sa, sb, n=None):
 
 
 def set_result(T, ids, key, sa, sb):
+    if key in DEPENDS and key not in active(T, len(ids)):
+        raise ValueError("That match is not part of the chosen format")
     sa, sb = _score(T, sa, sb, T["settings"]["koSets"][key] if key in DEPENDS else None)
     if key in DEPENDS:
         node = next(n for n in playoffs(T, ids) if n["key"] == key)
@@ -123,7 +150,7 @@ def set_result(T, ids, key, sa, sb):
         raise ValueError("No such match")
     before = _seeds(T, ids)
     m["sa"], m["sb"] = sa, sb
-    if _seeds(T, ids) != before:  # the top four changed -> playoff results no longer apply
+    if _seeds(T, ids) != before:  # the qualifying teams changed -> playoff results no longer apply
         T["playoffs"].clear()
 
 
@@ -175,7 +202,7 @@ def auto_schedule(T, date, time, gap, per_day, playoffs=False):
     def put(k, when):
         T["schedule"][k] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(k, {}).get("court", "")}
 
-    keys = [m["id"] for m in numbered(T)] + (list(DEPENDS) if playoffs is True else [])
+    keys = [m["id"] for m in numbered(T)] + (active(T) if playoffs is True else [])
     for i, k in enumerate(keys):
         put(k, start + datetime.timedelta(days=i // per_day, minutes=(i % per_day) * gap))
     if isinstance(playoffs, dict):  # knockouts on their own day/time: Qualifier 1, Eliminator, Qualifier 2, Final one after another
@@ -184,14 +211,17 @@ def auto_schedule(T, date, time, gap, per_day, playoffs=False):
             gaps = [int(x) for x in str(playoffs["gap"]).split(",")]
         except (KeyError, TypeError, ValueError):
             raise ValueError("Enter the knockout date, start time and minutes between knockout matches")
+        ks = active(T)
         if len(gaps) == 1:
-            gaps *= 3
-        if len(gaps) != 3 or not all(1 <= g <= 600 for g in gaps):
-            raise ValueError("Minutes between knockout matches: one number, or three separated by commas (1-600 each)")
+            gaps *= max(len(ks) - 1, 1)
+        elif len(gaps) > len(ks) - 1 >= 1:  # a longer list written for a bigger format: keep the gaps that apply
+            gaps = gaps[:len(ks) - 1]
+        if len(gaps) != max(len(ks) - 1, 1) or not all(1 <= g <= 600 for g in gaps):
+            raise ValueError(f"Minutes between knockout matches: one number, or {len(ks) - 1} separated by commas (1-600 each)" if len(ks) > 1 else "Minutes between knockout matches must be 1-600")
         when = p0
-        for i, k in enumerate(DEPENDS):  # a gap is the time from one knockout's start to the next
+        for i, k in enumerate(ks):  # a gap is the time from one knockout's start to the next
             put(k, when)
-            when += datetime.timedelta(minutes=gaps[i] if i < 3 else 0)
+            when += datetime.timedelta(minutes=gaps[i] if i < len(gaps) else 0)
 
 
 def _known(T, key):
@@ -294,9 +324,20 @@ def set_potm(T, key, name):
 
 
 def update_settings(T, **kw):
+    f = kw.get("format")
+    if f not in (None, ""):
+        if f not in FORMATS:
+            raise ValueError("Unknown playoff format")
+        if f != T["settings"].get("format"):  # different knockout matches: earlier playoff results, dates and awards no longer apply
+            T["settings"]["format"] = f
+            T["playoffs"].clear()
+            gone = set(DEPENDS) - set(FORMATS[f][0])
+            for d in (T["schedule"], T["potm"]):
+                for k in gone:
+                    d.pop(k, None)
     try:
         for k in DEFAULTS:
-            if k != "koSets" and kw.get(k) not in (None, ""):
+            if k not in ("koSets", "format") and kw.get(k) not in (None, ""):
                 T["settings"][k] = int(kw[k])
         for k, v in (kw.get("koSets") or {}).items():
             if k in DEFAULTS["koSets"] and v not in (None, ""):
@@ -309,6 +350,7 @@ def update_settings(T, **kw):
 
 def view(T, ids):
     po = playoffs(T, ids)
-    final = po[3]
-    return {"settings": T["settings"], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
+    final = po[-1]
+    f = fmt(T, len(ids))
+    return {"settings": T["settings"], "format": f, "qualify": FORMATS[f][1], "keys": FORMATS[f][0], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
             "schedule": T.get("schedule", {}), "potm": T.get("potm", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}

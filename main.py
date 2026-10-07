@@ -381,8 +381,8 @@ def act(role, me, b):
             if t == "genFixtures":
                 T["matches"], T["playoffs"] = tn.fixtures(ids), {}
                 T["order"] = [x["id"] for x in T["matches"]]
-                T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.DEPENDS}
-                T["potm"] = {k: v for k, v in T["potm"].items() if k in tn.DEPENDS}  # old league dates no longer match the new fixtures
+                T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.active(T, len(ids))}
+                T["potm"] = {k: v for k, v in T["potm"].items() if k in tn.active(T, len(ids))}  # old league dates no longer match the new fixtures
                 return f"Created {len(T['matches'])} fixtures"
             if t == "resetTournament":
                 T["matches"], T["playoffs"], T["schedule"], T["order"], T["potm"] = [], {}, {}, [], {}

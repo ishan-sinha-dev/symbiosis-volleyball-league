@@ -496,12 +496,12 @@ function Tournament({ s, act, admin }) {
           {!T.matches.length && <p className="mut">{admin ? 'Create the fixtures in the "Fixtures & results" tab to start the table.' : 'The league has not been scheduled yet.'}</p>}
           <div style={{ overflowX: "auto" }}><table className="std"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>L</th><th>Sets W</th><th>Sets L</th><th>Diff</th><th>Pts</th></tr></thead><tbody>
             {T.standings.map((r, i) => (
-              <tr key={r.team} className={i < 4 ? 'qual' : ''}>
+              <tr key={r.team} className={i < T.qualify ? 'qual' : ''}>
                 <td>{i + 1}</td><td><Name id={r.team} /></td><td>{r.p}</td><td>{r.w}</td><td>{r.l}</td><td>{r.sw}</td><td>{r.sl}</td><td>{inrPts(r.diff)}</td><td><b>{r.pts}</b></td>
               </tr>
             ))}
           </tbody></table></div>
-          <p className="mut" style={{ marginTop: 10 }}>Highlighted teams (top 4) qualify for the playoffs. Points: {st.matchWin} per match won, {inrPts(st.setWin)} per set won, {inrPts(st.setLoss)} per set lost. Ties are broken by matches won, then set difference, then sets won.</p>
+          <p className="mut" style={{ marginTop: 10 }}>Highlighted teams (top {T.qualify}) qualify for the playoffs. Points: {st.matchWin} per match won, {inrPts(st.setWin)} per set won, {inrPts(st.setLoss)} per set lost. Ties are broken by matches won, then set difference, then sets won.</p>
         </div>
       )}
 
@@ -538,11 +538,12 @@ function Tournament({ s, act, admin }) {
             <li><b>League stage.</b> Single round robin: all {s.teams.length} teams play each other once ({s.teams.length * (s.teams.length - 1) / 2} matches in {s.teams.length - 1} rounds). Each match is {bestOf(st.setsToWin)} sets (first to {st.setsToWin}), every set played to {st.leagueSetPoints} points.</li>
             <li><b>Points.</b> {st.matchWin} points for winning a match, {inrPts(st.setWin)} for every set won and {inrPts(st.setLoss)} for every set lost (so points can go below zero). Example: a {st.setsToWin}-0 win earns {st.matchWin + st.setWin * st.setsToWin} points and the loser gets {inrPts(st.setLoss * st.setsToWin)}.</li>
             <li><b>Table order.</b> Points, then matches won, then set difference, then sets won.</li>
-            <li><b>Playoffs: the top 4 qualify.</b> Qualifier 1: 1st v 2nd. Eliminator: 3rd v 4th. Qualifier 2: loser of Qualifier 1 v winner of the Eliminator. Final: winner of Qualifier 1 v winner of Qualifier 2.</li>
-            <li><b>Knockout format.</b> Every knockout set is played to {st.knockoutSetPoints} points. Qualifier 1: {bestOf(st.koSets.q1)}. Eliminator: {bestOf(st.koSets.elim)}. Qualifier 2: {bestOf(st.koSets.q2)}. Final: {bestOf(st.koSets.final)}.</li>
-            <li><b>Second chance.</b> The top two teams get two lives: losing Qualifier 1 still leaves Qualifier 2. The loser of the Eliminator and of Qualifier 2 are out.</li>
+            <li><b>Playoffs: the top {T.qualify} qualify.</b> {T.format === 'ipl' ? 'Qualifier 1: 1st v 2nd. Eliminator: 3rd v 4th. Qualifier 2: loser of Qualifier 1 v winner of the Eliminator. Final: winner of Qualifier 1 v winner of Qualifier 2.'
+              : T.format === 'semis' ? 'Semi-final 1: 1st v 4th. Semi-final 2: 2nd v 3rd. Final: the two semi-final winners.' : 'The top two teams play the Final.'}</li>
+            <li><b>Knockout format.</b> Every knockout set is played to {st.knockoutSetPoints} points. {T.playoffs.map(n => `${n.label}: ${bestOf(n.setsToWin)}.`).join(' ')}</li>
+            {T.format === 'ipl' && <li><b>Second chance.</b> The top two teams get two lives: losing Qualifier 1 still leaves Qualifier 2. The loser of the Eliminator and of Qualifier 2 are out.</li>}
           </ol>
-          {admin && <TournamentSettings st={st} act={act} />}
+          {admin && <TournamentSettings st={st} T={T} act={act} />}
         </div>
       )}
     </>
@@ -629,7 +630,7 @@ function Schedule({ T, Name, admin, act, tm }) {
                 <Fld label="First knockout at"><input type="time" value={f.pTime} onChange={e => setF({ ...f, pTime: e.target.value })} /></Fld>
                 <Fld label="Minutes to the next one"><input value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} /></Fld>
               </div>
-              <p className="hint">Minutes to the next one: Qualifier 1 → Eliminator, Eliminator → Qualifier 2, Qualifier 2 → Final. Leave the day empty to continue straight after the league.</p>
+              <p className="hint">Minutes to the next one: each knockout match to the one after it, in the order shown on the Qualifier graph. Leave the day empty to continue straight after the league.</p>
             </>
           )}
           <div className="actions">
@@ -754,7 +755,7 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s }) {
   )
 }
 
-function TournamentSettings({ st, act }) {
+function TournamentSettings({ st, T, act }) {
   const [f, setF] = useState(st)
   useEffect(() => setF(st), [st])
   return (
@@ -772,26 +773,38 @@ function TournamentSettings({ st, act }) {
         <Fld label="Sets to win (2 = best of 3)"><input type="number" value={f.setsToWin} onChange={e => setF({ ...f, setsToWin: e.target.value })} /></Fld>
         <Fld label="Points per set"><input type="number" value={f.leagueSetPoints} onChange={e => setF({ ...f, leagueSetPoints: e.target.value })} /></Fld>
       </div>
+      <div className="sect">Playoff format</div>
+      <div className="fgrid one">
+        <Fld label="Playoff format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value })}>
+          <option value="ipl">Top 4 · Qualifier 1, Eliminator, Qualifier 2, Final</option>
+          <option value="semis">Top 4 · two Semi-finals and a Final</option>
+          <option value="final">Top 2 · straight Final</option>
+        </select></Fld>
+      </div>
+      {T.standings.length < 4 && <p className="hint">With fewer than 4 teams the league always ends in a straight Final.</p>}
+      <p className="hint">Changing the format clears any playoff results already entered.</p>
       <div className="sect">Knockouts</div>
       <div className="fgrid">
         <Fld label="Points per set"><input type="number" value={f.knockoutSetPoints} onChange={e => setF({ ...f, knockoutSetPoints: e.target.value })} /></Fld>
       </div>
       <p className="hint">Sets to win for each match: 2 = best of 3, 3 = best of 5.</p>
       <div className="fgrid">
-        {[['q1', 'Qualifier 1'], ['elim', 'Eliminator'], ['q2', 'Qualifier 2'], ['final', 'Final']].map(([k, l]) => (
+        {T.playoffs.map(n => [n.key, n.label]).map(([k, l]) => (
           <Fld key={k} label={l}><input type="number" value={f.koSets[k]} onChange={e => setF({ ...f, koSets: { ...f.koSets, [k]: e.target.value } })} /></Fld>
         ))}
       </div>
+      <div className="actions"><button className="pri" onClick={() => act({ type: 'tournamentSettings', ...f })}>Save rules</button></div>
 
     </div>
   )
 }
 
-// Qualifier graph: Q1 and Eliminator -> Qualifier 2 -> Final, drawn with SVG connectors
+// Qualifier graph, drawn with SVG connectors; the shape follows the format (IPL style, two semi-finals, or a straight Final)
 function Bracket({ T, Name, admin, act, tm, s }) {
   const po = Object.fromEntries(T.playoffs.map(n => [n.key, n]))
-  const W = 250, H = admin ? 236 : 132, Y2 = H + 60, YF = Y2 / 2, CH = Y2 + H + 10   // node size, row of the lower matches, final row, canvas height
-  const pos = { q1: [0, 0], elim: [0, Y2], q2: [330, Y2], final: [660, YF] }
+  const W = 250, H = admin ? 236 : 132, Y2 = H + 60, YF = Y2 / 2   // node size, row of the lower matches, final row
+  const fm = T.format, CH = (fm === 'final' ? H : Y2 + H) + 10, CW = fm === 'ipl' ? 910 : fm === 'semis' ? 580 : W   // canvas height and width
+  const pos = fm === 'ipl' ? { q1: [0, 0], elim: [0, Y2], q2: [330, Y2], final: [660, YF] } : fm === 'semis' ? { q1: [0, 0], elim: [0, Y2], final: [330, YF] } : { final: [0, 0] }
   const line = (d, dash) => <path d={d} fill="none" stroke="var(--acc)" strokeWidth="2" strokeDasharray={dash ? '6 5' : undefined} opacity=".75" />
   const champ = T.champion && tm(T.champion)
   return (
@@ -799,12 +812,18 @@ function Bracket({ T, Name, admin, act, tm, s }) {
       {champ && <div className="card" style={{ textAlign: 'center', marginBottom: 14, borderColor: 'var(--acc)' }}><div className="mut">🏆 CHAMPIONS</div><h2 style={{ margin: '6px 0' }}><TeamMark t={champ} size={44} /> {champ.name}</h2></div>}
       {!T.leagueDone && <div className="card mut" style={{ marginBottom: 14 }}>The playoff teams are decided when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played). Until then the graph shows the places each slot is waiting for.</div>}
       <div className="bracketwrap">
-        <div className="bracket" style={{ width: 910, height: CH }}>
-          <svg width="910" height={CH} style={{ position: 'absolute', inset: 0 }}>
-            {line(`M${W},${H / 2} H610 V${YF + H / 2} H660`)}
-            {line(`M${W / 2},${H} V${H + 30} H455 V${Y2}`, true)}
-            {line(`M${W},${Y2 + H / 2} H330`)}
-            {line(`M${330 + W},${Y2 + H / 2} H620 V${YF + H / 2}`)}
+        <div className="bracket" style={{ width: CW, height: CH }}>
+          <svg width={CW} height={CH} style={{ position: 'absolute', inset: 0 }}>
+            {fm === 'ipl' && <>
+              {line(`M${W},${H / 2} H610 V${YF + H / 2} H660`)}
+              {line(`M${W / 2},${H} V${H + 30} H455 V${Y2}`, true)}
+              {line(`M${W},${Y2 + H / 2} H330`)}
+              {line(`M${330 + W},${Y2 + H / 2} H620 V${YF + H / 2}`)}
+            </>}
+            {fm === 'semis' && <>
+              {line(`M${W},${H / 2} H295 V${YF + H / 2} H330`)}
+              {line(`M${W},${Y2 + H / 2} H295 V${YF + H / 2}`)}
+            </>}
           </svg>
           {T.playoffs.map(n => (
             <div key={n.key} className={'bnode' + (n.key === 'final' ? ' final' : '')} style={{ left: pos[n.key][0], top: pos[n.key][1], width: W, height: H }}>
@@ -818,7 +837,7 @@ function Bracket({ T, Name, admin, act, tm, s }) {
           ))}
         </div>
       </div>
-      <p className="mut" style={{ marginTop: 10 }}>Solid line: winner moves on. Dashed line: the Qualifier 1 loser plays Qualifier 2.</p>
+      <p className="mut" style={{ marginTop: 10 }}>Solid line: winner moves on.{fm === 'ipl' && ' Dashed line: the Qualifier 1 loser plays Qualifier 2.'}</p>
     </>
   )
 }
