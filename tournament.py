@@ -153,6 +153,45 @@ def auto_schedule(T, date, time, gap, per_day):
         T["schedule"][m["id"]] = {"when": when.strftime(FORMAT), "court": T["schedule"].get(m["id"], {}).get("court", "")}
 
 
+def _known(T, key):
+    if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):
+        raise ValueError("No such match")
+
+
+def shift_schedule(T, key, minutes, cascade=False):
+    """Move one match by +/- minutes, or (cascade) that match and every scheduled match at or after it, e.g. a rain delay."""
+    _known(T, key)
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        raise ValueError("Minutes must be a whole number")
+    if not minutes or abs(minutes) > 30 * 1440:
+        raise ValueError("Move by between 1 minute and 30 days")
+    base = T["schedule"].get(key, {}).get("when")
+    if not base:
+        raise ValueError("Give this match a date and time first")
+    keys = [k for k, v in T["schedule"].items() if v.get("when") and v["when"] >= base] if cascade else [key]
+    for k in keys:
+        v = T["schedule"][k]
+        v["when"] = (datetime.datetime.strptime(v["when"], FORMAT) + datetime.timedelta(minutes=minutes)).strftime(FORMAT)
+    return len(keys)
+
+
+def swap_schedule(T, a, b):
+    """Trade the date/time/court of two matches (either may be unscheduled, which simply moves the slot)."""
+    _known(T, a)
+    _known(T, b)
+    if a == b:
+        raise ValueError("Pick a different match to swap with")
+    sa, sb = T["schedule"].pop(a, None), T["schedule"].pop(b, None)
+    if not sa and not sb:
+        raise ValueError("Neither match has a date yet")
+    if sb:
+        T["schedule"][a] = sb
+    if sa:
+        T["schedule"][b] = sa
+
+
 def update_settings(T, **kw):
     for k in DEFAULTS:
         if kw.get(k) not in (None, ""):

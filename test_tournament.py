@@ -96,6 +96,24 @@ ok("new fixtures drop league dates but keep playoff dates", ms[0]["id"] not in T
 A(type="resetTournament")
 ok("reset clears the schedule", T()["schedule"] == {})
 
+# moving matches
+A(type="resetTournament"); A(type="genFixtures"); A(type="autoSchedule", date="2026-11-01", time="10:00", gap=60, perDay=4)
+ms = T()["matches"]; S_ = lambda k: T()["schedule"][k]["when"]
+ok("captain cannot move matches", c.post("/api/act", json={"token": cap, "type": "shiftSchedule", "match": ms[0]["id"], "minutes": 30}).status_code == 400)
+ok("nudge one match +30 min", A(type="shiftSchedule", match=ms[1]["id"], minutes=30).status_code == 200 and S_(ms[1]["id"]) == "2026-11-01T11:30" and S_(ms[2]["id"]) == "2026-11-01T12:00")
+ok("nudge one match a day back (crosses midnight both ways)", A(type="shiftSchedule", match=ms[4]["id"], minutes=-1440).status_code == 200 and S_(ms[4]["id"]) == "2026-11-01T10:00")
+ok("delay this + later by 45 min", A(type="shiftSchedule", match=ms[2]["id"], minutes=45, cascade=True).status_code == 200 and S_(ms[2]["id"]) == "2026-11-01T12:45" and S_(ms[3]["id"]) == "2026-11-01T13:45" and S_(ms[27]["id"]) == "2026-11-07T13:45")
+ok("earlier matches untouched by the delay", S_(ms[0]["id"]) == "2026-11-01T10:00" and S_(ms[1]["id"]) == "2026-11-01T11:30")
+ok("bring forward past midnight", A(type="shiftSchedule", match=ms[27]["id"], minutes=-1000, cascade=True).status_code == 200 and S_(ms[27]["id"]) == "2026-11-06T21:05")
+ok("swap two slots", (lambda w0, w1: A(type="swapSchedule", match=ms[0]["id"], other=ms[1]["id"]).status_code == 200 and S_(ms[0]["id"]) == w1 and S_(ms[1]["id"]) == w0)(S_(ms[0]["id"]), S_(ms[1]["id"])))
+A(type="setSchedule", match="final", when="", court="")
+w5 = S_(ms[5]["id"]); A(type="setSchedule", match="q1", when="", court="")
+ok("swap with an unscheduled match moves the slot", A(type="swapSchedule", match=ms[5]["id"], other="q1").status_code == 200 and S_("q1") == w5 and ms[5]["id"] not in T()["schedule"])
+ok("shifting an unscheduled match refused", A(type="shiftSchedule", match=ms[5]["id"], minutes=30).status_code == 400)
+ok("swap needs at least one date, and two different matches", A(type="swapSchedule", match=ms[5]["id"], other="elim").status_code == 400 and A(type="swapSchedule", match=ms[0]["id"], other=ms[0]["id"]).status_code == 400)
+ok("bad move input refused", all(A(type="shiftSchedule", match=ms[0]["id"], minutes=v).status_code == 400 for v in [0, "x", 99999999]) and A(type="shiftSchedule", match="zz", minutes=5).status_code == 400 and A(type="swapSchedule", match=ms[0]["id"], other="zz").status_code == 400)
+A(type="resetTournament")
+
 # settings
 ok("custom points", A(type="tournamentSettings", matchWin=3, setWin=0, setLoss=0, setsToWin=3).status_code == 200 and T()["settings"]["matchWin"] == 3)
 ok("bad settings refused", A(type="tournamentSettings", matchWin="abc").status_code == 400 and A(type="tournamentSettings", setsToWin=0).status_code == 400)

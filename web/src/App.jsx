@@ -8,7 +8,7 @@ const inr = n => {
 }
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
-const OK = { setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
+const OK = { shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
@@ -403,7 +403,7 @@ function Tournament({ s, act, admin }) {
         </>
       )}
 
-      {view === 'schedule' && <Schedule T={T} Name={Name} admin={admin} act={act} />}
+      {view === 'schedule' && <Schedule T={T} Name={Name} admin={admin} act={act} tm={tm} />}
 
       {view === 'playoffs' && <Bracket T={T} Name={Name} admin={admin} act={act} tm={tm} />}
 
@@ -424,8 +424,8 @@ function Tournament({ s, act, admin }) {
   )
 }
 
-function ScheduleRow({ it, Name, admin, act }) {
-  const [when, setWhen] = useState(it.when || ''), [court, setCourt] = useState(it.court || '')
+function ScheduleRow({ it, Name, admin, act, all }) {
+  const [when, setWhen] = useState(it.when || ''), [court, setCourt] = useState(it.court || ''), [more, setMore] = useState(false), [mins, setMins] = useState(30), [other, setOther] = useState('')
   useEffect(() => { setWhen(it.when || ''); setCourt(it.court || '') }, [it.when, it.court])
   const done = it.sa != null
   return (
@@ -440,18 +440,43 @@ function ScheduleRow({ it, Name, admin, act }) {
           <input placeholder="Court / venue" value={court} onChange={e => setCourt(e.target.value)} style={{ width: 130 }} />
           <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when, court })}>Save</button>
           {(it.when || it.court) && <button onClick={() => act({ type: 'setSchedule', match: it.key, when: '', court: '' })}>Clear</button>}
+          <button onClick={() => setMore(!more)}>{more ? 'Hide move options' : '↔ Move'}</button>
+        </div>
+      )}
+      {admin && more && (
+        <div className="movebox">
+          <div className="row">
+            <span className="mut">This match:</span>
+            {[['−1 day', -1440], ['−30 min', -30], ['+30 min', 30], ['+1 day', 1440]].map(([l, v]) => <button key={l} disabled={!it.when} onClick={() => act({ type: 'shiftSchedule', match: it.key, minutes: v })}>{l}</button>)}
+          </div>
+          <div className="row">
+            <span className="mut">This and all later matches:</span>
+            <input type="number" min="1" value={mins} onChange={e => setMins(e.target.value)} style={{ width: 80 }} /><span className="mut">min</span>
+            <button disabled={!it.when} onClick={() => act({ type: 'shiftSchedule', match: it.key, minutes: Math.abs(+mins), cascade: true })}>Delay</button>
+            <button disabled={!it.when} onClick={() => act({ type: 'shiftSchedule', match: it.key, minutes: -Math.abs(+mins), cascade: true })}>Bring forward</button>
+          </div>
+          <div className="row">
+            <span className="mut">Swap slot with:</span>
+            <select value={other} onChange={e => setOther(e.target.value)} style={{ maxWidth: 230 }}>
+              <option value="">Choose a match…</option>
+              {all.filter(x => x.key !== it.key).map(x => <option key={x.key} value={x.key}>{x.text}{x.when ? ' · ' + fmtWhen(x.when) : ''}</option>)}
+            </select>
+            <button disabled={!other} onClick={() => { act({ type: 'swapSchedule', match: it.key, other }); setOther('') }}>Swap</button>
+          </div>
         </div>
       )}
     </div>
   )
 }
 
-function Schedule({ T, Name, admin, act }) {
+function Schedule({ T, Name, admin, act, tm }) {
   const [f, setF] = useState({ date: '', time: '10:00', gap: 60, perDay: 4 })
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
   ].map(i => ({ ...i, ...(T.schedule[i.key] || {}) }))
+  const nm = (id, label) => (id ? tm(id).name : label)
+  const all = items.map(i => ({ key: i.key, when: i.when, text: `${i.title}: ${nm(i.a, i.aLabel)} v ${nm(i.b, i.bLabel)}` }))
   const dated = items.filter(i => i.when).sort((x, y) => x.when.localeCompare(y.when))
   const days = [...new Set(dated.map(i => i.when.slice(0, 10)))]
   const open = items.filter(i => !i.when)
@@ -475,13 +500,13 @@ function Schedule({ T, Name, admin, act }) {
       {days.map(d => (
         <div key={d}>
           <h3>📅 {fmtDay(d + 'T00:00')}</h3>
-          <div className="grid">{dated.filter(i => i.when.startsWith(d)).map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} />)}</div>
+          <div className="grid">{dated.filter(i => i.when.startsWith(d)).map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} all={all} />)}</div>
         </div>
       ))}
       {open.length > 0 && (
         <>
           <h3>To be scheduled</h3>
-          <div className="grid">{open.map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} />)}</div>
+          <div className="grid">{open.map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} all={all} />)}</div>
         </>
       )}
     </>

@@ -311,7 +311,7 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
@@ -324,6 +324,12 @@ def act(role, me, b):
             if t == "setSchedule":
                 tn.set_schedule(T, b.get("match"), b.get("when"), b.get("court"))
                 return "Schedule saved"
+            if t == "shiftSchedule":
+                n = tn.shift_schedule(T, b.get("match"), b.get("minutes"), bool(b.get("cascade")))
+                return f"Moved {n} match{'es' if n != 1 else ''}"
+            if t == "swapSchedule":
+                tn.swap_schedule(T, b.get("match"), b.get("other"))
+                return "Matches swapped"
             if t == "autoSchedule":
                 tn.auto_schedule(T, b.get("date"), b.get("time"), b.get("gap"), b.get("perDay"))
                 return "League schedule created"
