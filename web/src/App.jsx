@@ -73,15 +73,19 @@ function Login({ onLogin }) {
     catch (x) { setErr(x.message) }
   }
   return (
-    <div className="card login" style={{ maxWidth: 560 }}>
+    <div className="card login" style={{ maxWidth: 680 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <span className="mut">Tap your team to enter, or watch as a spectator</span>
-      <div className="teampick">
-        {teams.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
-        <button onClick={() => go('/api/enter', { viewer: true })}><span className="avatar sm" style={{ '--c': '#3b4a7a', display: 'inline-grid', width: 64, height: 64, fontSize: 28 }}>👀</span><b>Spectator</b><small className="mut">see everything</small></button>
+      <span className="mut">Tap your team to enter</span>
+      <div className="tri">
+        {(teams.length === 8 ? [teams.slice(0, 4), teams.slice(4, 7), teams.slice(7)] : [teams]).map((row, i) => (
+          <div className="trow" key={i}>
+            {row.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
+          </div>
+        ))}
       </div>
       <hr style={{ width: '100%', borderColor: 'var(--line)', borderStyle: 'solid none none' }} />
+      <button onClick={() => go('/api/enter', { viewer: true })}>Spectator login</button>
       {!adminOpen ? <button onClick={() => setAdminOpen(true)}>Admin login</button> : (
         <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10 }}>
           <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
