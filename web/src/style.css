@@ -112,7 +112,8 @@ input.score { width:56px; text-align:center }
 
 /* admin forms: labels above inputs on one aligned grid */
 .panel { margin-bottom:14px }
-.fgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; align-items:end; margin:10px 0 }
+.fgrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 14px; align-items:end; margin:8px 0 }
+@media (max-width:760px) { .fgrid { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 .fgrid.one { grid-template-columns:1fr; max-width:640px }
 .fld { display:grid; gap:4px; color:var(--mut); font-size:13px; min-width:0 } .fld input, .fld select, .fld textarea { width:100%; color:var(--fg) }
 .fld .inline { display:flex; gap:8px } .fld .inline input { flex:1 }
@@ -120,3 +121,9 @@ input.score { width:56px; text-align:center }
 .actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px }
 .hint { color:var(--mut); font-size:13px; margin:2px 0 8px }
 .tip { margin:8px 0 12px; padding:8px 12px; border-radius:10px; border:1px solid var(--acc); background:rgba(255,183,3,.08); font-size:13px }
+
+.sect { margin:16px 0 4px; padding-top:12px; border-top:1px solid var(--line); font-size:12px; letter-spacing:1.5px; text-transform:uppercase; color:var(--acc); display:flex; gap:14px; align-items:center; flex-wrap:wrap }
+.sect .hint, .sect .check { text-transform:none; letter-spacing:0; margin:0 }
+.fgrid + .hint { margin-top:2px }
+.fld > span { min-height:2.6em; display:flex; align-items:flex-end }
+.fgrid.one .fld > span { min-height:0 }
