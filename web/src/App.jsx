@@ -344,6 +344,7 @@ const fmtDay = w => new Date(w.slice(0, 10) + 'T12:00').toLocaleDateString('en-I
 const fmtTime = w => new Date('2000-01-01T' + w.slice(11, 16)).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 const fmtWhen = w => `${fmtDay(w).replace(/, \d{4}$/, '')}, ${fmtTime(w)}`
 const bestOf = n => `best of ${2 * n - 1}`
+const Fld = ({ label, children, wide }) => <label className={'fld' + (wide ? ' wide' : '')}><span>{label}</span>{children}</label>
 const inrPts = n => (n > 0 ? '+' : '') + n
 
 function ScoreEntry({ k, a, b, sa, sb, act }) {
@@ -476,7 +477,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
 
 function Schedule({ T, Name, admin, act, tm }) {
   const [pf, setPf] = useState({ date: '', count: 3, gap: 24, until: '21:00', closeGap: true })
-  const [f, setF] = useState({ date: '', time: '17:00', gap: 30, perDay: 8, playoffs: true, pDate: '', pTime: '16:00', pGap: '100,65,100' })
+  const [f, setF] = useState({ date: '2026-10-08', time: '17:00', gap: 24, perDay: 10, playoffs: true, pDate: '2026-10-11', pTime: '16:00', pGap: '100,65,100' })
   const items = [
     ...T.matches.map(m => ({ key: m.id, title: `League · Round ${m.round}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
@@ -490,40 +491,42 @@ function Schedule({ T, Name, admin, act, tm }) {
   return (
     <>
       {admin && (
-        <div className="card" style={{ marginBottom: 14 }}>
-          <b>Auto-fill the league schedule</b>
-          <p className="mut">Gives every league match a date and time in order: the first match of each day starts at the time you choose, then one every few minutes. You can adjust any match afterwards. Tick the box to schedule the playoff matches right after the league, in the same pattern; you can still change any match below.</p>
-          <div className="row">
-            <label className="mut">Start date<br /><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></label>
-            <label className="mut">First match<br /><input type="time" value={f.time} onChange={e => setF({ ...f, time: e.target.value })} /></label>
-            <label className="mut">Minutes between matches<br /><input type="number" value={f.gap} onChange={e => setF({ ...f, gap: e.target.value })} style={{ width: 100 }} /></label>
-            <label className="mut">Matches per day<br /><input type="number" value={f.perDay} onChange={e => setF({ ...f, perDay: e.target.value })} style={{ width: 100 }} /></label>
-            <label className="mut" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={f.playoffs} onChange={e => setF({ ...f, playoffs: e.target.checked })} />Also schedule the 4 playoff matches after the league</label>
-            {f.playoffs && (
-              <>
-                <label className="mut">Knockout day (blank = right after the league)<br /><input type="date" value={f.pDate} onChange={e => setF({ ...f, pDate: e.target.value })} /></label>
-                <label className="mut">First knockout<br /><input type="time" value={f.pTime} onChange={e => setF({ ...f, pTime: e.target.value })} /></label>
-                <label className="mut">Minutes from each knockout to the next (Q1, Eliminator, Q2)<br /><input value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} style={{ width: 150 }} /></label>
-              </>
-            )}
-            <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', date: f.date, time: f.time, gap: f.gap, perDay: f.perDay, playoffs: f.playoffs && f.pDate ? { date: f.pDate, time: f.pTime, gap: f.pGap } : f.playoffs })}>Fill schedule</button>
+        <div className="card panel">
+          <b>Auto-fill the schedule</b>
+          <p className="hint">Gives every league match a time, in order. Tweak any match afterwards.</p>
+          <div className="fgrid">
+            <Fld label="Start date"><input type="date" value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></Fld>
+            <Fld label="First match at"><input type="time" value={f.time} onChange={e => setF({ ...f, time: e.target.value })} /></Fld>
+            <Fld label="Minutes per match slot"><input type="number" value={f.gap} onChange={e => setF({ ...f, gap: e.target.value })} /></Fld>
+            <Fld label="Matches per day"><input type="number" value={f.perDay} onChange={e => setF({ ...f, perDay: e.target.value })} /></Fld>
           </div>
-          {!T.matches.length && <p className="mut">Create the fixtures first.</p>}
+          <label className="check"><input type="checkbox" checked={f.playoffs} onChange={e => setF({ ...f, playoffs: e.target.checked })} />Also schedule the 4 knockout matches</label>
+          {f.playoffs && (
+            <div className="fgrid">
+              <Fld label="Knockout day (blank = after league)"><input type="date" value={f.pDate} onChange={e => setF({ ...f, pDate: e.target.value })} /></Fld>
+              <Fld label="First knockout at"><input type="time" value={f.pTime} onChange={e => setF({ ...f, pTime: e.target.value })} /></Fld>
+              <Fld label="Minutes between knockouts (Q1, Elim, Q2)"><input value={f.pGap} onChange={e => setF({ ...f, pGap: e.target.value })} /></Fld>
+            </div>
+          )}
+          <div className="actions">
+            <button className="pri" disabled={!f.date || !T.matches.length} onClick={() => act({ type: 'autoSchedule', date: f.date, time: f.time, gap: f.gap, perDay: f.perDay, playoffs: f.playoffs && f.pDate ? { date: f.pDate, time: f.pTime, gap: f.pGap } : f.playoffs })}>Fill schedule</button>
+            {!T.matches.length && <span className="hint">Create the fixtures first.</span>}
+          </div>
         </div>
       )}
       {admin && leagueDays.length > 1 && (
-        <div className="card" style={{ marginBottom: 14 }}>
-          <b>Running ahead? Pull the next day's matches into spare time</b>
-          <p className="mut">If a day finishes early, move the next unplayed league matches from later days to the end of that day, as long as each one can finish before the day's end time. Knockouts are never moved.</p>
-          <div className="row">
-            <label className="mut">Into this day<br /><select value={pf.date} onChange={e => setPf({ ...pf, date: e.target.value })}>
-              <option value="">Choose a day…</option>{leagueDays.slice(0, -1).map(d => <option key={d} value={d}>{fmtDay(d + 'T00:00')}</option>)}</select></label>
-            <label className="mut">How many matches (at most)<br /><input type="number" value={pf.count} onChange={e => setPf({ ...pf, count: e.target.value })} style={{ width: 90 }} /></label>
-            <label className="mut">Minutes between matches<br /><input type="number" value={pf.gap} onChange={e => setPf({ ...pf, gap: e.target.value })} style={{ width: 90 }} /></label>
-            <label className="mut">Day must end by<br /><input type="time" value={pf.until} onChange={e => setPf({ ...pf, until: e.target.value })} /></label>
-            <label className="mut" style={{ display: 'flex', gap: 6, alignItems: 'center' }}><input type="checkbox" checked={pf.closeGap} onChange={e => setPf({ ...pf, closeGap: e.target.checked })} />Start the next day at its usual time again</label>
-            <button className="pri" disabled={!pf.date} onClick={() => act({ type: 'pullForward', ...pf })}>Pull matches forward</button>
+        <div className="card panel">
+          <b>Running ahead? Pull matches forward</b>
+          <p className="hint">Moves the next unplayed league matches into the spare time at the end of a day. Knockouts and played matches never move.</p>
+          <div className="fgrid">
+            <Fld label="Into this day"><select value={pf.date} onChange={e => setPf({ ...pf, date: e.target.value })}>
+              <option value="">Choose a day…</option>{leagueDays.slice(0, -1).map(d => <option key={d} value={d}>{fmtDay(d + 'T00:00')}</option>)}</select></Fld>
+            <Fld label="Up to how many matches"><input type="number" value={pf.count} onChange={e => setPf({ ...pf, count: e.target.value })} /></Fld>
+            <Fld label="Minutes per match slot"><input type="number" value={pf.gap} onChange={e => setPf({ ...pf, gap: e.target.value })} /></Fld>
+            <Fld label="Day must end by"><input type="time" value={pf.until} onChange={e => setPf({ ...pf, until: e.target.value })} /></Fld>
           </div>
+          <label className="check"><input type="checkbox" checked={pf.closeGap} onChange={e => setPf({ ...pf, closeGap: e.target.checked })} />Next day starts at its usual time again</label>
+          <div className="actions"><button className="pri" disabled={!pf.date} onClick={() => act({ type: 'pullForward', ...pf })}>Pull matches forward</button></div>
         </div>
       )}
       {!items.length && <div className="card mut">No matches yet.</div>}
@@ -558,23 +561,22 @@ function MatchCard({ m, Name, admin, act, sched }) {
 function TournamentSettings({ st, act }) {
   const [f, setF] = useState(st)
   useEffect(() => setF(st), [st])
-  const field = (k, label) => <label className="mut" style={{ display: 'grid', gap: 4 }}>{label}<input type="number" value={f[k]} onChange={e => setF({ ...f, [k]: e.target.value })} style={{ width: 120 }} /></label>
   return (
-    <div style={{ marginTop: 16 }}>
+    <div className="panel" style={{ marginTop: 16 }}>
       <b>Admin: scoring rules</b>
-      <div className="row" style={{ margin: '10px 0' }}>
-        {field('matchWin', 'Points per match win')}{field('setWin', 'Points per set won')}{field('setLoss', 'Points per set lost (negative)')}{field('setsToWin', 'League: sets to win a match')}{field('leagueSetPoints', 'League: points per set')}
-      </div>
-      <div className="row" style={{ margin: '10px 0' }}>
+      <p className="hint">Sets to win: 2 = best of 3, 3 = best of 5. The table updates as soon as you save.</p>
+      <div className="fgrid">
+        <Fld label="Points per match win"><input type="number" value={f.matchWin} onChange={e => setF({ ...f, matchWin: e.target.value })} /></Fld>
+        <Fld label="Points per set won"><input type="number" value={f.setWin} onChange={e => setF({ ...f, setWin: e.target.value })} /></Fld>
+        <Fld label="Points per set lost (negative)"><input type="number" value={f.setLoss} onChange={e => setF({ ...f, setLoss: e.target.value })} /></Fld>
+        <Fld label="League: sets to win"><input type="number" value={f.setsToWin} onChange={e => setF({ ...f, setsToWin: e.target.value })} /></Fld>
+        <Fld label="League: points per set"><input type="number" value={f.leagueSetPoints} onChange={e => setF({ ...f, leagueSetPoints: e.target.value })} /></Fld>
+        <Fld label="Knockouts: points per set"><input type="number" value={f.knockoutSetPoints} onChange={e => setF({ ...f, knockoutSetPoints: e.target.value })} /></Fld>
         {[['q1', 'Qualifier 1'], ['elim', 'Eliminator'], ['q2', 'Qualifier 2'], ['final', 'Final']].map(([k, l]) => (
-          <label key={k} className="mut" style={{ display: 'grid', gap: 4 }}>{l}: sets to win
-            <input type="number" value={f.koSets[k]} onChange={e => setF({ ...f, koSets: { ...f.koSets, [k]: e.target.value } })} style={{ width: 120 }} /></label>
+          <Fld key={k} label={`${l}: sets to win`}><input type="number" value={f.koSets[k]} onChange={e => setF({ ...f, koSets: { ...f.koSets, [k]: e.target.value } })} /></Fld>
         ))}
-        {field('knockoutSetPoints', 'Knockouts: points per set')}
       </div>
-      <p className="mut">Sets to win: 2 = best of 3, 3 = best of 5. "Points per set" is shown on the Format page only; the app records sets, not points.</p>
-      <button className="pri" onClick={() => act({ type: 'tournamentSettings', ...f })}>Save rules</button>
-      <p className="mut">Changing the rules recalculates the table straight away. Saved results that no longer fit "sets to win" stay as they are until you edit them.</p>
+      <div className="actions"><button className="pri" onClick={() => act({ type: 'tournamentSettings', ...f })}>Save rules</button></div>
     </div>
   )
 }
@@ -608,7 +610,7 @@ function Bracket({ T, Name, admin, act, tm }) {
           ))}
         </div>
       </div>
-      <p className="mut" style={{ marginTop: 10 }}>Solid lines: winners move on. Dashed line: the loser of Qualifier 1 gets a second chance in Qualifier 2.</p>
+      <p className="mut" style={{ marginTop: 10 }}>Solid line: winner moves on. Dashed line: the Qualifier 1 loser plays Qualifier 2.</p>
     </>
   )
 }
@@ -627,28 +629,28 @@ function Admin({ s, act }) {
   const edit = async (t, k) => { const v = await ask('New ' + k, String(t[k])); if (v) act({ type: 'team', id: t.id, [k]: v }) }
   return (
     <>
-      <h3>📥 Import players (Excel or CSV)</h3>
-      <div className="card">
-        <p className="mut">Upload the registration workbook (.xlsx) or a CSV. The raw form-responses sheet is picked automatically; section headings, duplicates and private columns (email, phone, PRN, photo link) are skipped, and batches and experience are tidied. Players already in the auction are never added twice, so you can re-upload to pick up late registrations.</p>
-        <input type="file" accept=".xlsx,.xls,.csv" onChange={upload} />
-        <p style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid var(--acc)', background: 'rgba(255,183,3,.08)' }}>📷 <b>Player photos:</b> for photos to show, keep the Google Drive sharing set to <b>"Anyone with the link"</b> (Viewer) on both the registration <b>sheet</b> and the form's <b>photo upload folder</b> (the Drive folder ending in "(File responses)"). Without it, players show their initials instead.</p>
-        <p className="mut">…or import straight from the Google Sheet (it must be shared as "Anyone with the link"):</p>
-        <div className="row" style={{ marginBottom: 10 }}>
-          <input style={{ flex: 1, minWidth: 220 }} placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
-          <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import from Google Sheet</button>
+      <h3>📥 Import players</h3>
+      <div className="card panel">
+        <p className="hint">Duplicates, headings and private columns (email, phone, PRN) are skipped automatically. Import again any time to add new registrations.</p>
+        <p className="tip">📷 For player photos, share the registration sheet <b>and</b> the form's photo folder as <b>"Anyone with the link"</b>.</p>
+        <div className="fgrid one">
+          <Fld label="1 · Google Sheet link"><span className="inline"><input placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
+            <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import</button></span></Fld>
+          <Fld label="2 · Excel or CSV file"><input type="file" accept=".xlsx,.xls,.csv" onChange={upload} /></Fld>
+          <Fld label="3 · Paste CSV text"><textarea value={csv} onChange={e => setCsv(e.target.value)} /></Fld>
         </div>
-        <p className="mut">…or paste CSV text:</p>
-        <textarea value={csv} onChange={e => setCsv(e.target.value)} />
-        <div className="row"><button className="pri" onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted</button>
-          <input placeholder="Add single player" value={name} onChange={e => setName(e.target.value)} />
-          <button onClick={() => { act({ type: 'addPlayer', name }); setName('') }}>Add</button>
-          <button onClick={() => act({ type: 'repool' })}>Move all UNSOLD back to pool</button></div>
+        <div className="actions"><button className="pri" disabled={!csv} onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted text</button></div>
+        <div className="fgrid one" style={{ marginTop: 14 }}>
+          <Fld label="Add one player"><span className="inline"><input placeholder="Player name" value={name} onChange={e => setName(e.target.value)} />
+            <button disabled={!name} onClick={() => { act({ type: 'addPlayer', name }); setName('') }}>Add</button></span></Fld>
+        </div>
+        <div className="actions"><button onClick={() => act({ type: 'repool' })}>Move all UNSOLD back to pool</button></div>
       </div>
       <h3>⚙️ Bid rules</h3>
       <div className="card">
         <div className="row">Base price <input type="number" defaultValue={s.settings.base} onBlur={e => act({ type: 'settings', base: e.target.value })} />
           Max squad (0 = no limit) <input type="number" defaultValue={s.settings.maxSquad} onBlur={e => act({ type: 'settings', maxSquad: e.target.value })} /></div>
-        <p className="mut">While the current bid is below the limit, each bid raises by the step. Empty limit = onwards.</p>
+        <p className="hint">Each bid rises by the step while the price is below the limit. Blank limit = no limit.</p>
         {tiers.map((t, i) => (
           <div className="row" key={i} style={{ marginBottom: 6 }}>
             below <input type="number" placeholder="onwards" value={t[0] ?? ''} onChange={e => setTiers(tiers.map((x, j) => j === i ? [num(e.target.value), x[1]] : x))} />

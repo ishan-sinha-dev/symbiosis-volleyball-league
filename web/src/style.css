@@ -109,3 +109,14 @@ input.score { width:56px; text-align:center }
 .movebox { margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); display:grid; gap:8px }
 
 .storebar { position:fixed; left:0; right:0; bottom:0; z-index:70; background:var(--bad); color:#2a0505; font-weight:700; padding:10px 16px; text-align:center }
+
+/* admin forms: labels above inputs on one aligned grid */
+.panel { margin-bottom:14px }
+.fgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:12px; align-items:end; margin:10px 0 }
+.fgrid.one { grid-template-columns:1fr; max-width:640px }
+.fld { display:grid; gap:4px; color:var(--mut); font-size:13px; min-width:0 } .fld input, .fld select, .fld textarea { width:100%; color:var(--fg) }
+.fld .inline { display:flex; gap:8px } .fld .inline input { flex:1 }
+.check { display:flex; gap:8px; align-items:center; color:var(--mut); font-size:13px; margin:6px 0 }
+.actions { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px }
+.hint { color:var(--mut); font-size:13px; margin:2px 0 8px }
+.tip { margin:8px 0 12px; padding:8px 12px; border-radius:10px; border:1px solid var(--acc); background:rgba(255,183,3,.08); font-size:13px }
