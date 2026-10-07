@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Add / remove teams:** the admin can add a team with its captain or remove one from Admin → Teams. A removed team's players go back to the pool. Locked while fixtures exist (reset the tournament first).
 - **Player of the match:** the admin picks one per match from a dropdown of the two squads, shown to everyone, with a leaderboard of awards.
 - **Bid history:** every bid is kept with its team, amount and time. The stage lists the live bids; after a sale or UNSOLD a **Bid history** button on the player card shows the full list with the winning bid marked.
 - **Hosting:** the web page can live on Netlify (opens instantly) while the server stays on Render and the data in Supabase. Start-up volleyball loader while a sleeping server wakes. `VITE_API` and `CORS_ORIGINS` connect the two; the server accepts messy `CORS_ORIGINS` values and `/api/health` lists what it accepts.

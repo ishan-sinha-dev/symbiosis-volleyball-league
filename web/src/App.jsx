@@ -816,7 +816,7 @@ function Bracket({ T, Name, admin, act, tm, s }) {
 
 function Admin({ s, act }) {
   const [csv, setCsv] = useState(''), [name, setName] = useState(''), [link, setLink] = useState(() => { try { return localStorage.svlSheet || '' } catch { return '' } })
-  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t]))
+  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState('')
   const num = v => (v === '' ? null : +v)
   const upload = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return
@@ -867,10 +867,16 @@ function Admin({ s, act }) {
               {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>✕</button>}</td>
             <td>{t.name} <button onClick={() => edit(t, 'name')}>✎</button></td>
             <td>{t.captain} <button onClick={() => edit(t, 'captain')}>✎</button></td>
-            <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')}>✎</button></td>
+            <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')}>✎</button>
+              <button className="bad" title="Remove team" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove</button></td>
           </tr>
         ))}
       </tbody></table>
+        <div className="fgrid one" style={{ marginTop: 12 }}>
+          <Fld label="Add a team"><span className="inline"><input placeholder="Team name" value={tn} onChange={e => setTn(e.target.value)} />
+            <input placeholder="Captain" value={tc} onChange={e => setTc(e.target.value)} />
+            <button className="pri" disabled={!tn || !tc} onClick={() => { act({ type: 'addTeam', name: tn, captain: tc }); setTn(''); setTc('') }}>Add</button></span></Fld>
+        </div>
         <p>Admin password: <code>{s.admin}</code> <button onClick={async () => { const v = await ask('New admin password', ''); v && act({ type: 'settings', admin: v }) }}>✎</button></p>
       </div>
       <h3>⚠️ Danger zone</h3>

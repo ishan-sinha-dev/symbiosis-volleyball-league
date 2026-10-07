@@ -342,6 +342,29 @@ def act(role, me, b):
             if lg and not (lg.startswith("data:image/") and len(lg) < 400_000):
                 fail("Logo must be a small image")
             tm["logo"] = lg
+    elif t in ("addTeam", "removeTeam"):  # fixtures are built from the team list, so the admin resets the tournament first
+        if S["tournament"]["matches"]:
+            fail("Reset the tournament (Tournament → Format) before adding or removing a team")
+        if t == "addTeam":
+            name, cap = " ".join(str(b.get("name") or "").split()), " ".join(str(b.get("captain") or "").split())
+            if not name or not cap or not slug(name):
+                fail("Team name and captain are needed")
+            if team(slug(name)):
+                fail("A team with that name already exists")
+            S["teams"].append({"id": slug(name), "name": name, "captain": cap, "purse": int(b.get("purse") or PURSE)})
+            note(f"Team added: {name} (captain {cap})")
+        else:
+            tm = team(b.get("id")) or fail("No team")
+            if len(S["teams"]) <= 2:
+                fail("Keep at least 2 teams")
+            if cur and cur["team"] == tm["id"]:
+                fail("This team holds the current bid; withdraw the player first")
+            for p in S["players"]:  # its players go back to the pool
+                if p["team"] == tm["id"]:
+                    p.update(status="pool", team=None, price=0)
+            S["tokens"] = {k: v for k, v in S["tokens"].items() if v.get("id") != tm["id"]}
+            S["teams"].remove(tm)
+            note(f"Team removed: {tm['name']}")
     elif t == "settings":
         s = S["settings"]
         if b.get("base"):
@@ -490,7 +513,7 @@ HIST, REDO = [], []  # [(label, snapshot)], newest last; kept in memory (up to 5
 KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
 LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
-          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "settings": "settings change", "resetAll": "auction reset",
+          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward"}
