@@ -24,7 +24,7 @@ Visitor's browser ──► Netlify  (the web page: always on, opens instantly)
 
 ## Logging in
 
-The login page shows the team logos as a **downward triangle** (tap yours to enter), with **Spectator** and **Admin** cards underneath.
+The login page shows the team logos as a **tapering triangle of rows** that adjusts to any number of teams (tap yours to enter), with **Spectator** and **Admin** cards underneath.
 
 | Role | How they enter | What they can do |
 |---|---|---|
@@ -62,8 +62,10 @@ Every action is checked on the server, so view-only roles cannot change anything
 A **Tournament** tab, visible to everyone and editable only by the admin.
 
 - **Standings:** live table with played, won, lost, sets won and lost, set difference and points. Default scoring: **2 points per match won, +1 per set won, −1 per set lost** (editable). Ties are broken by matches won, then set difference, then sets won.
-- **Fixtures & results:** one click creates a single round robin (every team plays every other team once: 28 matches in 7 rounds for 8 teams). The admin enters each match as sets won. League matches are best of 3, sets to 15.
-- **Qualifier graph:** the top 4 qualify, IPL style: Qualifier 1 (1st v 2nd), Eliminator (3rd v 4th), Qualifier 2 (loser of Qualifier 1 v winner of the Eliminator), Final. Knockout sets are to 25: Qualifier 1, Qualifier 2 and the Final are best of 5, the Eliminator best of 3. The graph fills in as results are entered and names the champion. The admin can switch the playoffs to two semi-finals and a Final (top 4) or a straight Final (top 2); fewer than 4 teams always play a straight Final. All formats are editable.
+- **Fixtures & results:** one click creates a single round robin (every team plays every other team once: 28 matches in 7 rounds for 8 teams). The admin enters each match as sets won. League matches are best of 3, sets to 15. Knockout matches that have a date also appear here under their day (for example 11 Oct).
+- **Qualifier graph:** the top 4 qualify, IPL style: Qualifier 1 (1st v 2nd), Eliminator (3rd v 4th), Qualifier 2 (loser of Qualifier 1 v winner of the Eliminator), Final. Knockout sets are to 25: Qualifier 1, Qualifier 2 and the Final are best of 5, the Eliminator best of 3. The graph names the champion.
+  - **Follows the points table live:** while the league is running, the slots show the current top teams (marked "current table") and change after every league match. They lock in when the last league match is entered, and knockout results can only be entered from then on.
+  - **Playoff format is the admin's choice** (Tournament → Format): IPL style (top 4), two semi-finals and a Final (top 4), or a straight Final (top 2). With fewer than 4 teams it is always a straight Final. Changing the format clears playoff results already entered. Set lengths and scoring are editable too.
 - **Player of the match:** the admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match; it saves as soon as it is chosen. It shows for everyone on the match card, in the schedule and on the qualifier graph.
 - **Player of the match leaderboard:** a **⭐ Player of the match** view in the Tournament tab ranks players by awards (🥇🥈🥉, ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
 - **Format:** the rules above written out from the current settings.
@@ -77,7 +79,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 ## Admin extras
 
 - **Undo / redo:** **↶ Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **↷ Redo** puts it back. Covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
-- **Teams:** edit team names, captains and purses; upload a team logo (default logos for four teams ship in `web/public/teams/`).
+- **Teams:** edit team names, captains and purses, **add a team with its captain or remove one** (its players return to the pool), and upload a team logo (default logos for four teams ship in `web/public/teams/`). Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list; the login page adapts by itself.
 - **Rules:** edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log:** empties the live log only; sales, purses and results are untouched.
 - **Reset:** reset the auction, or reset the tournament, each behind a confirmation.
@@ -173,6 +175,8 @@ python test_edges.py       # permissions, purses, increments, imports, logos, sp
 python test_tournament.py  # fixtures, points, knockouts, schedule, moves, swaps, numbering
 python test_undo.py        # undo / redo, clear log
 python test_bids.py        # bid history
+python test_teams.py       # add / remove teams
+python test_formats.py     # playoff formats and the live table
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
 python test_cors.py        # lets a page hosted on Netlify call the server
 ```
