@@ -143,3 +143,9 @@ button.undo { border-color:var(--acc); padding:7px 12px }
   .trow button .logo, .trow button .avatar { width:40px !important; height:40px !important; font-size:15px }
   .trow button b { font-size:10px } .trow button small { font-size:9px }
 }
+
+.grid.hb { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.hbcard { text-align:center } .hbprice { font-size:clamp(26px,5vw,40px); font-weight:900; color:var(--acc); margin:8px 0; animation:bump .45s }
+.hbcard.livebid { border-color:var(--bad); box-shadow:0 0 22px rgba(255,93,93,.25) }
+.livetag { color:var(--bad); font-weight:800; letter-spacing:1px; animation:blink 1.2s infinite }
+@keyframes blink { 50% { opacity:.35 } }

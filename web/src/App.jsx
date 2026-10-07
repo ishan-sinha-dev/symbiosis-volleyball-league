@@ -177,6 +177,40 @@ export default function App() {
   )
 }
 
+const genderOf = p => { const g = String(p?.info?.Gender || '').trim().toLowerCase(); return g.startsWith('f') ? 'Female' : g.startsWith('m') ? 'Male' : null }
+
+// Highest price so far for a gender: the best sale, or the live bid on the block if that is already higher
+function topBid(s, g) {
+  const sold = s.players.filter(x => x.status === 'sold' && genderOf(x) === g).sort((a, b) => b.price - a.price)[0]
+  const cur = s.current, onBlock = cur && cur.team ? s.players.find(x => x.id === cur.player) : null
+  const live = onBlock && genderOf(onBlock) === g && (!sold || cur.bid > sold.price) ? { name: onBlock.name, price: cur.bid, team: s.teams.find(t => t.id === cur.team)?.name, live: true } : null
+  return live || (sold && { name: sold.name, price: sold.price, team: s.teams.find(t => t.id === sold.team)?.name })
+}
+
+function HighestBids({ s, col }) {
+  return (
+    <>
+      <h3>🏆 Highest bid so far</h3>
+      <div className="grid hb">
+        {['Male', 'Female'].map(g => {
+          const t = topBid(s, g)
+          return (
+            <div key={g} className={'card hbcard' + (t?.live ? ' livebid' : '')}>
+              <div className="mut" style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' }}>{g} players {t?.live && <span className="livetag">● LIVE</span>}</div>
+              {t ? (
+                <>
+                  <div className="hbprice" key={t.price}>{inr(t.price)}</div>
+                  <div><b>{t.name}</b>{t.team && <span className="mut"> · {t.team}</span>}</div>
+                </>
+              ) : <div className="mut" style={{ margin: '14px 0' }}>No {g.toLowerCase()} player sold yet</div>}
+            </div>
+          )
+        })}
+      </div>
+    </>
+  )
+}
+
 function Auction({ s, act, admin, me, col }) {
   const cur = s.current, p = cur && s.players.find(x => x.id === cur.player)
   const lead = cur && s.teams.find(t => t.id === cur.team)
@@ -227,6 +261,7 @@ function Auction({ s, act, admin, me, col }) {
           </>
         )}
       </div>
+      <HighestBids s={s} col={col} />
       <UnsoldList s={s} act={act} admin={admin} />
       <h3>💰 Team purses</h3>
       <div className="grid">

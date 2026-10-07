@@ -8,6 +8,7 @@ The official player-auction web app for the **Symbiosis Volleyball League**, des
 
 - **Admin login + one-tap team entry.** One password-protected admin account, and a one-tap entry for each team (Black Huskers, SETPOINT, Sets on the Beach, Spike Syndicates, Symbi Spikers, V Pookie, Volley Rogers, Aces). Captains are **view-only**; only the admin can bid, sell or edit anything.
 - **Live auction stage.** The current player appears on every screen with their details, a large animated price and the leading team. Bidding is done in the room and recorded by the admin.
+- **Highest bid, male and female.** Two live cards on the Auction screen show the most expensive male and female player so far; when the player on the block passes the record, the card switches to that live bid (with a LIVE tag) and updates with every bid. Gender comes from the sheet's Gender column.
 - **Purses.** Each team starts with ₹20 Lakh (editable). A bid can never exceed a team's remaining purse.
 - **Tiered bid increments.** Starting price ₹20,000. Each bid raises by ₹20,000 below ₹1 Lakh, ₹35,000 from ₹1 Lakh to ₹3 Lakh, and ₹50,000 from ₹3 Lakh onwards. All tiers, the base price and an optional max squad size are editable.
 - **Sell options.** Admin taps a team to bid, then SOLD, or UNSOLD. Or use "Sell directly" to assign a player to a team for any agreed amount. Undo last bid and put-back-to-pool are available.
