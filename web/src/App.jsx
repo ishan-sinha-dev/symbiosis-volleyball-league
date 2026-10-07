@@ -150,7 +150,7 @@ export default function App() {
   const act = async b => { let shown = false; const t = setTimeout(() => { shown = true; setBusy(n => n + 1) }, 400); try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } finally { clearTimeout(t); if (shown) setBusy(n => n - 1) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
-  const P = { s, act, admin, me, col }
+  const P = { s, act, admin, me, col, token: auth.token }
   const goAuction = () => { setTab('auction'); window.scrollTo(0, 0) }
   const tabs = ['auction', 'players', 'teams', 'tournament', ...(admin ? ['admin'] : [])]
   const sold = flash && /^SOLD/.test(flash) && flash.match(/^SOLD: (.+) to (.+) for (.+)$/)
@@ -230,6 +230,44 @@ function HighestBids({ s, col }) {
   )
 }
 
+// who bid how much, newest first
+function BidList({ bids, s, col, max = 999, winner }) {
+  const tm = id => s.teams.find(t => t.id === id)
+  return (
+    <ul className="bidlist">
+      {bids.slice(0, max).map((b, i) => (
+        <li key={i} className={winner && i === 0 ? 'top' : ''} style={{ '--c': col(b.team) }}>
+          <span>{tm(b.team) ? <TeamMark t={tm(b.team)} size={20} /> : null} {tm(b.team)?.name || b.team}</span>
+          <b>{inr(b.amount)}</b>
+          {b.t ? <span className="mut">{new Date(b.t * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span> : <span />}
+        </li>
+      ))}
+      {bids.length > max && <li className="mut more">+ {bids.length - max} earlier bids</li>}
+    </ul>
+  )
+}
+
+function BidHistory({ id, token, s, col, onClose }) {
+  const [d, setD] = useState(null), [err, setErr] = useState('')
+  useEffect(() => { fetch(API + '/api/bids/' + id + '?token=' + token).then(r => r.ok ? r.json() : Promise.reject()).then(setD).catch(() => setErr('Could not load the bid history')) }, [id])
+  const tm = tid => s.teams.find(t => t.id === tid)
+  return (
+    <div className="overlay" style={{ background: 'rgba(4,7,15,.75)', cursor: 'default' }} onClick={onClose}>
+      <div className="card" style={{ maxWidth: 460, width: '92%', maxHeight: '80vh', overflow: 'auto' }} onClick={e => e.stopPropagation()}>
+        <div className="row" style={{ justifyContent: 'space-between' }}><b>Bid history{d ? ': ' + d.player : ''}</b><button onClick={onClose}>Close</button></div>
+        {!d && !err && <div className="inlineload"><Ball size={30} /> Loading…</div>}
+        {err && <p className="err">{err}</p>}
+        {d && (
+          <>
+            <p className="mut" style={{ margin: '8px 0' }}>{d.status === 'sold' ? `Sold to ${tm(d.winner)?.name} for ${inr(d.price)}` : d.status === 'unsold' ? 'Unsold' : 'Not sold yet'} · {d.bids.length} bid{d.bids.length === 1 ? '' : 's'}</p>
+            {d.bids.length ? <BidList bids={[...d.bids].reverse()} s={s} col={col} winner={d.status === 'sold'} /> : <p className="mut">No bids were recorded for this player.</p>}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 function Auction({ s, act, admin, me, col }) {
   const cur = s.current, p = cur && s.players.find(x => x.id === cur.player)
   const lead = cur && s.teams.find(t => t.id === cur.team)
@@ -260,6 +298,7 @@ function Auction({ s, act, admin, me, col }) {
             {lead ? <div className="leader" style={{ '--c': col(lead.id) }}>🔥 <TeamMark t={lead} size={30} /> {lead.name}</div>
               : <div className="mut" style={{ margin: '10px 0 16px' }}>Base price · no bids yet</div>}
             <div className="mut" style={{ marginBottom: 14 }}>Next bid {inr(cur.next)}</div>
+            {cur.hist.length > 0 && <BidList bids={[...cur.hist].reverse().map(b => ({ team: b[0], amount: b[1] }))} s={s} col={col} max={6} />}
             {admin && (
               <>
                 <div className="bidgrid">
@@ -333,7 +372,8 @@ function UnsoldList({ s, act, admin }) {
   )
 }
 
-function Players({ s, admin, act, col, goAuction }) {
+function Players({ s, admin, act, col, goAuction, token }) {
+  const [hist, setHist] = useState(null)
   const [f, setF] = useState('all'), [q, setQ] = useState('')
   const hit = p => (f === 'all' || p.status === f) && (p.name + Object.values(p.info).join(' ')).toLowerCase().includes(q.toLowerCase())
   const list = s.players.filter(hit)
@@ -360,6 +400,7 @@ function Players({ s, admin, act, col, goAuction }) {
               </div>
               <div className="tags" style={{ justifyContent: 'flex-start' }}>{Object.entries(p.info).slice(3).map(([k, v]) => <span key={k} className="pill"><b>{k}:</b> {v}</span>)}</div>
               {t && <div>🏷️ <b>{t.name}</b> · {inr(p.price)}</div>}
+              {p.bids > 0 && <div style={{ marginTop: 8 }}><button onClick={() => setHist(p.id)}>Bid history ({p.bids})</button></div>}
               {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
                   {p.status !== 'sold' && <button onClick={async () => { if (await act({ type: 'start', player: p.id })) goAuction() }}>Put on block</button>}
@@ -370,6 +411,7 @@ function Players({ s, admin, act, col, goAuction }) {
           )
         })}
       </div>
+      {hist && <BidHistory id={hist} token={token} s={s} col={col} onClose={() => setHist(null)} />}
     </>
   )
 }

@@ -18,7 +18,7 @@ HIDDEN = re.compile(r"email|phone|mobile|contact|timestamp|whatsapp|consent", re
 
 
 def fresh():
-    return {"admin": os.environ.get("ADMIN_PASSWORD", "admin123"), "tournament": tn.new(), "tokens": {}, "players": [], "current": None, "log": [],
+    return {"admin": os.environ.get("ADMIN_PASSWORD", "admin123"), "tournament": tn.new(), "bids": {}, "tokens": {}, "players": [], "current": None, "log": [],
             # tiers: [bid below this, increment]; None = no limit
             "settings": {"base": 20000, "maxSquad": 0, "tiers": [[100000, 20000], [300000, 35000], [None, 50000]]},
             "teams": [{"id": slug(n), "name": n, "captain": c, "purse": PURSE} for n, c in TEAMS]}
@@ -76,6 +76,7 @@ def check_storage():
 
 S = load() or fresh()
 S.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
+S.setdefault("bids", {})  # player id -> [[team id, amount, time], ...] kept after the player leaves the block
 tn.upgrade(S["tournament"])
 check_storage()
 
@@ -182,6 +183,14 @@ def logo_of(t):  # the admin's upload wins; otherwise a default logo shipped in 
     return t.get("logo") or (f"/teams/{t['id']}.webp" if os.path.exists(os.path.join(DEFAULT_LOGOS, t["id"] + ".webp")) else "")
 
 
+def keep_bids(cur):
+    """The player is leaving the block (sold, unsold, assigned): keep who bid how much. Capped at 100 bids per player."""
+    if cur and cur["hist"]:
+        h = S["bids"].setdefault(cur["player"], [])
+        h.extend(cur["hist"])
+        del h[:-100]
+
+
 def view(admin):
     cur = S["current"]
     teams = []
@@ -191,7 +200,7 @@ def view(admin):
         d["squad"] = squad(t)
         teams.append(d)
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
-    return {"settings": S["settings"], "players": S["players"], "log": S["log"][-30:], "teams": teams,
+    return {"settings": S["settings"], "players": [{**p, "bids": len(S["bids"].get(p["id"], []))} for p in S["players"]], "log": S["log"][-30:], "teams": teams,
             "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt},
             "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]]),
             "storage": {"kind": "supabase" if SB_URL else "file", "error": SAVE_ERROR} if admin else None,
@@ -227,7 +236,7 @@ def act(role, me, b):
         if S["settings"]["maxSquad"] and squad(tm) >= S["settings"]["maxSquad"]:
             fail("Squad full")
         cur["bid"], cur["team"] = amt, tm["id"]
-        cur["hist"].append([tm["id"], amt])
+        cur["hist"].append([tm["id"], amt, round(time.time())])
         return
     if not admin:
         fail("Admin only")
@@ -252,6 +261,7 @@ def act(role, me, b):
         p, tm = player(cur["player"]), team(cur["team"])
         p.update(status="sold", team=tm["id"], price=cur["bid"])
         tm["purse"] -= cur["bid"]
+        keep_bids(cur)
         S["current"] = None
         note(f"SOLD: {p['name']} to {tm['name']} for {inr(p['price'])}")
     elif t == "unsold":
@@ -259,6 +269,7 @@ def act(role, me, b):
             fail("No player on the block")
         p = player(cur["player"])
         p["status"] = "unsold"
+        keep_bids(cur)
         S["current"] = None
         note(f"UNSOLD: {p['name']}")
     elif t == "assign":  # admin hands an unsold/pool player straight to a team
@@ -274,6 +285,7 @@ def act(role, me, b):
         p.update(status="sold", team=tm["id"], price=price)
         tm["purse"] -= price
         if cur and cur["player"] == p["id"]:
+            keep_bids(cur)
             S["current"] = None
         note(f"SOLD: {p['name']} to {tm['name']} for {inr(price)}")
     elif t == "clearLog":  # empties the live log shown on the Auction page; sales, purses and results are untouched
@@ -308,6 +320,7 @@ def act(role, me, b):
             tm["purse"] += p["price"]
         if cur and cur["player"] == p["id"]:
             S["current"] = None
+        S["bids"].pop(p["id"], None)
         S["players"].remove(p)
     elif t == "clearPlayers":  # remove every player, refund all sales, empty the block
         for p in S["players"]:
@@ -315,7 +328,7 @@ def act(role, me, b):
             if tm:
                 tm["purse"] += p["price"]
         n = len(S["players"])
-        S["players"], S["current"] = [], None
+        S["players"], S["current"], S["bids"] = [], None, {}
         note(f"Removed all players ({n})")
     elif t == "team":
         tm = team(b["id"]) or fail("No team")
@@ -380,7 +393,7 @@ def act(role, me, b):
             p.update(status="pool", team=None, price=0)
         for tm in S["teams"]:
             tm["purse"] = PURSE
-        S["current"], S["log"] = None, []
+        S["current"], S["log"], S["bids"] = None, [], {}
     else:
         fail("Unknown action")
 
@@ -398,6 +411,16 @@ def new_token(a):
     S["tokens"][tok] = a
     save()
     return {"token": tok, **a}
+
+
+@app.get("/api/bids/{pid}")  # full bid history of one player (loaded only when someone opens it)
+def bids(pid: str, token: str):
+    who(token)
+    p = player(pid) or fail("No such player")
+    cur = S["current"]
+    live = cur["hist"] if cur and cur["player"] == pid else []
+    return {"player": p["name"], "status": p["status"], "price": p["price"], "winner": p["team"],
+            "bids": [{"team": b[0], "amount": b[1], "t": b[2] if len(b) > 2 else None} for b in S["bids"].get(pid, []) + live]}
 
 
 @app.get("/api/health")  # open in a browser to see where data is saved and whether saving works

@@ -31,6 +31,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Selling:** tap a team to bid, then **SOLD** or **UNSOLD**. Or **Sell directly** to give a player to a team for any agreed amount. Undo the last bid, or send the player back to the pool.
 - **Unsold list:** the admin can assign any unsold player to a team later, or return them all to the pool.
 - **Highest bid, male and female:** two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
+- **Bid history:** the stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list with the winning bid marked, for everyone. Up to 100 bids per player are kept; undo removes a bid from the list; it is cleared by reset or removing the player.
 - **Celebration:** a full-screen SOLD / UNSOLD overlay with confetti on every connected device.
 - **Team boxes:** each team's captain, purse left, amount spent and every player bought with the price paid.
 
@@ -145,6 +146,7 @@ python test_tournament.py  # fixtures, points, knockouts, schedule, moves, swaps
 python test_undo.py        # undo / redo
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
 python test_cors.py        # lets a page hosted on Netlify call the server
+python test_bids.py        # bid history
 python test_cors.py        # allows the Netlify page to call the server
 ```
 
