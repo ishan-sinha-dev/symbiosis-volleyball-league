@@ -16,5 +16,5 @@ r.append(ok("a stranger's origin does not", "access-control-allow-origin" not in
 pf = c.options("/api/act", headers={"Origin": "https://my-site.netlify.app", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"})
 r.append(ok("preflight for the JSON POST succeeds", pf.status_code == 200 and pf.headers.get("access-control-allow-origin") == "https://my-site.netlify.app"))
 r.append(ok("health still reports storage (the page's wake-up check relies on it)", "storage" in h.json()))
-r.append(ok("quotes, invisible characters, capitals and newlines in the setting are ignored", h.json()["cors"] == ["https://my-site.netlify.app", "https://other.example"]))
+r.append(ok("quotes, invisible characters, capitals and newlines are ignored, and a missing https:// is added", h.json()["cors"] == ["https://my-site.netlify.app", "https://other.example", "https://bare-domain.netlify.app"]))
 print("\nALL PASSED" if all(r) else "\nSOME FAILED")
