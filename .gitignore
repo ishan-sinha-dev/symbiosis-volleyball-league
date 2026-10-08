@@ -2,3 +2,5 @@ node_modules/
 __pycache__/
 state.json
 players.csv
+events.json
+state.*.json

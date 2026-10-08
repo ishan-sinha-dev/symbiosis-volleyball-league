@@ -81,23 +81,61 @@ function loginRows(teams) {
   return sizes.map(k => teams.slice(at, at += k))
 }
 
+// first screen: pick the event (SVL 26, SVL 27 ...); the admin can start a new, empty one
 function Login({ onLogin }) {
-  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState([]), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
-  useEffect(() => { fetch(API + '/api/teams').then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
+  const [events, setEvents] = useState(null), [ev, setEv] = useState(null), [err, setErr] = useState(''), [mk, setMk] = useState(false), [f, setF] = useState({ name: '', pass: '', same: true }), [making, setMaking] = useState(false)
+  const refresh = () => fetch(API + '/api/event-list').then(r => r.json()).then(setEvents).catch(() => setErr('Could not load the events'))
+  useEffect(() => { refresh() }, [])
+  if (ev) return <EventLogin ev={ev} back={() => { setEv(null); refresh() }} onLogin={onLogin} />
+  const create = async e => {
+    e.preventDefault(); setMaking(true); setErr('')
+    try { const n = await post('/api/event/new', { name: f.name, pass: f.pass, sameTeams: f.same }); setMk(false); setF({ name: '', pass: '', same: true }); setEv(n) }
+    catch (x) { setErr(x.message) } finally { setMaking(false) }
+  }
+  return (
+    <div className="card login" style={{ maxWidth: 560 }}>
+      <Logo size={120} />
+      <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
+      <span className="mut">Choose the event</span>
+      {!events && !err && <div className="inlineload"><Ball size={36} /> Loading events…</div>}
+      <div className="evlist">
+        {(events || []).map(e => <button key={e.id} onClick={() => setEv(e)}><b>{e.name}</b><small className="mut">{e.teams} teams · {e.players} players</small></button>)}
+      </div>
+      <button className="choice admin" onClick={() => setMk(o => !o)} style={{ width: '100%' }}>
+        <Icon d={ICONS.lock} /><h3>New event</h3><p>Admin only. Starts a fresh event with no players, bids, results or schedule.</p><span className="cta">{mk ? 'Cancel ‹' : 'Create ›'}</span>
+      </button>
+      {mk && (
+        <form onSubmit={create} style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 340, margin: '0 auto' }}>
+          <input placeholder="Event name, e.g. SVL 27" value={f.name} maxLength={40} onChange={e => setF({ ...f, name: e.target.value })} autoFocus />
+          <input placeholder="Admin password" type="password" value={f.pass} onChange={e => setF({ ...f, pass: e.target.value })} />
+          <label className="check"><input type="checkbox" checked={f.same} onChange={e => setF({ ...f, same: e.target.checked })} />Start with the same teams and captains (purses reset)</label>
+          <button className="pri" disabled={making || !f.name || !f.pass} style={{ padding: '9px 16px', fontSize: 14 }}>{making ? 'Creating…' : 'Create event'}</button>
+        </form>
+      )}
+      <span className="err">{err}</span>
+    </div>
+  )
+}
+
+function EventLogin({ ev, back, onLogin }) {
+  const [user, setUser] = useState(''), [pass, setPass] = useState(''), [err, setErr] = useState(''), [teams, setTeams] = useState(null), [adminOpen, setAdminOpen] = useState(false), [signing, setSigning] = useState(false)
+  useEffect(() => { fetch(API + '/api/teams?event=' + ev.id).then(r => r.json()).then(setTeams).catch(() => setErr('Could not load teams')) }, [])
   const go = async (url, body) => {
     setSigning(true); setErr('')
-    try { const a = await post(url, body); localStorage.svl = JSON.stringify(a); onLogin(a) }
+    try { const a = await post(url, { ...body, event: ev.id }); const full = { ...a, event: ev.id }; localStorage.svl = JSON.stringify(full); onLogin(full) }
     catch (x) { setErr(x.message); setSigning(false) }
   }
   return (
     <div className="card login" style={{ maxWidth: 720 }}>
       <Logo size={120} />
       <h2 style={{ margin: 0 }}>Symbiosis Volleyball League</h2>
-      <span className="mut">Tap your team to enter</span>
-      {!teams.length && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
+      <span className="mut"><b>{ev.name}</b> · tap your team to enter</span>
+      <button className="linkbtn" onClick={back}>‹ All events</button>
+      {!teams && !err && <div className="inlineload"><Ball size={36} /> Loading teams…</div>}
+      {teams && !teams.length && <span className="mut">No teams in this event yet. The admin adds them after logging in.</span>}
       {signing && <div className="inlineload"><Ball size={28} /> Signing in…</div>}
       <div className="tri">
-        {loginRows(teams).map((row, i) => (
+        {loginRows(teams || []).map((row, i) => (
           <div className="trow" key={i}>
             {row.map(t => <button key={t.id} onClick={() => go('/api/enter', { team: t.id })}><TeamMark t={t} size={64} /><b>{t.name}</b><small className="mut">{t.captain}</small></button>)}
           </div>
@@ -130,7 +168,7 @@ function Confetti({ color }) {
 }
 
 export default function App() {
-  const [auth, setAuth] = useState(() => load() || (location.hash === '#watch' ? { token: 'viewer', role: 'viewer' } : null)), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false), [busy, setBusy] = useState(0), [offline, setOffline] = useState(false)
+  const [auth, setAuth] = useState(() => load() || (location.hash.startsWith('#watch') ? (id => ({ token: id ? id + ':viewer' : 'viewer', role: 'viewer', event: id }))(location.hash.split('/')[1]) : null)), [s, setS] = useState(null), [tab, setTab] = useState('auction'), [flash, setFlash] = useState(null), [toast, setToast] = useState(null), [menu, setMenu] = useState(false), [busy, setBusy] = useState(0), [offline, setOffline] = useState(false)
   const lastLog = useRef(null)
   const logout = () => { delete localStorage.svl; setAuth(null); setS(null); setTab('auction'); setMenu(false) }
 
@@ -148,7 +186,7 @@ export default function App() {
     return () => es.close()
   }, [auth])
 
-  useEffect(() => { document.title = (auth ? tab[0].toUpperCase() + tab.slice(1) + ' · ' : 'Login · ') + 'Symbiosis Volleyball League' }, [tab, auth])
+  useEffect(() => { document.title = (auth ? tab[0].toUpperCase() + tab.slice(1) + ' · ' : 'Events · ') + (s?.event ? s.event.name + ' · ' : '') + 'Symbiosis Volleyball League' }, [tab, auth, s?.event?.name])
   useEffect(() => { if (toast) { const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t) } }, [toast])
   useEffect(() => { if (flash) { const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t) } }, [flash])
 
@@ -167,7 +205,7 @@ export default function App() {
   return (
     <>
       <header>
-        <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1>
+        <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1><span className="chip evchip">{s.event.name}</span>
         {admin && s.undo && (
           <>
             <button className="undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}>↶ Undo<span className="ulabel">{s.undo.label ? ': ' + s.undo.label : ''}</span></button>

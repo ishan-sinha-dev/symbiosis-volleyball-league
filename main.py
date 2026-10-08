@@ -1,5 +1,5 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
-import asyncio, copy, csv, io, json, os, re, secrets, threading, time
+import asyncio, collections.abc, contextvars, copy, csv, io, json, os, re, secrets, threading, time
 import tournament as tn
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
@@ -37,34 +37,74 @@ def _sb(method, query="", body=None, prefer=None):
     return json.loads(raw) if raw else None
 
 
-def load():
+# ---- events (SVL 26, SVL 27, ...): each one is a complete, separate auction + tournament saved in its own row (Supabase) or file ----
+CTX = contextvars.ContextVar("event", default=None)  # the event the current request is about (tokens carry it)
+META = []    # [{"id", "name", "row"}] in creation order; row 1 is the original single-event state, so nothing saved earlier is lost
+EVENTS = {}  # event id -> state
+
+
+def _cur_id(): return CTX.get() or META[0]["id"]
+
+
+def _file(row):  # row 1 -> state.json, others -> state.<row>.json
+    root, ext = os.path.splitext(FILE)
+    return FILE if row == 1 else f"{root}.{row}{ext}"
+
+
+def load(row=1):
     if SB_URL:  # a failure here must stop startup: starting from a blank state would overwrite the real auction on the next save
-        rows = _sb("GET", "?id=eq.1&select=data")
+        rows = _sb("GET", f"?id=eq.{row}&select=data")
         return rows[0]["data"] if rows else None
-    return json.load(open(FILE)) if os.path.exists(FILE) else None
+    return json.load(open(_file(row))) if os.path.exists(_file(row)) else None
+
+
+def _meta_file(): return os.path.join(os.path.dirname(FILE), "events.json")
+
+
+def load_meta():  # the event list lives in row 0 / events.json
+    if SB_URL:
+        rows = _sb("GET", "?id=eq.0&select=data")
+        return rows[0]["data"]["events"] if rows else None
+    return json.load(open(_meta_file())) if os.path.exists(_meta_file()) else None
 
 
 SAVE_ERROR = ""  # last Supabase save problem; shown to the admin and at /api/health so data loss is never silent
 
 
-def save():
+def _real():  # the plain state dict (S itself is a view onto the current event)
+    return S.real() if isinstance(S, _Cur) else S
+
+
+def _row():
+    return next((m["row"] for m in META if m["id"] == _cur_id()), 1) if isinstance(S, _Cur) else 1
+
+
+def _write(row, data, path):
     global SAVE_ERROR
     if SB_URL:
         try:
-            _sb("POST", "?on_conflict=id", [{"id": 1, "data": S}], prefer="resolution=merge-duplicates")
+            _sb("POST", "?on_conflict=id", [{"id": row, "data": data}], prefer="resolution=merge-duplicates")
             SAVE_ERROR = ""
         except Exception as e:  # keep the live auction running from memory; the next action retries the save
             SAVE_ERROR = str(e)[:300]
             print("Supabase save failed:", e)
     else:
-        json.dump(S, open(FILE, "w"))
+        json.dump(data, open(path, "w"))
+
+
+def save():
+    _write(_row(), _real(), _file(_row()))
+
+
+def save_meta():
+    _write(0, {"events": META} if SB_URL else META, _meta_file())
 
 
 def check_storage():
     """Refuse to start on a setup that would silently lose data."""
     if SB_URL:
         try:  # reads can succeed with the wrong key (row-level security just hides everything); only a write proves the key is right
-            _sb("POST", "?on_conflict=id", [{"id": 1, "data": S}], prefer="resolution=merge-duplicates")
+            _sb("POST", "?on_conflict=id", [{"id": 1, "data": _real()}], prefer="resolution=merge-duplicates")
         except Exception as e:
             raise RuntimeError(f"Supabase can be read but NOT written: {e}. Use the service_role (secret) key in SUPABASE_SERVICE_KEY, not the anon/publishable key.") from None
     elif os.environ.get("RENDER"):
@@ -74,11 +114,32 @@ def check_storage():
                            "Add SUPABASE_URL and SUPABASE_SERVICE_KEY exactly as written, no quotes or spaces, under this service's Environment tab.")
 
 
-S = load() or fresh()
-S.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
-S.setdefault("bids", {})  # player id -> [[team id, amount, time], ...] kept after the player leaves the block
-tn.upgrade(S["tournament"])
+class _Cur(collections.abc.MutableMapping):
+    """S: the state of the event the current request is about, so all the auction code below works on one event without knowing about the others."""
+    def real(self): return EVENTS[_cur_id()]
+    def __getitem__(self, k): return self.real()[k]
+    def __setitem__(self, k, v): self.real()[k] = v
+    def __delitem__(self, k): del self.real()[k]
+    def __iter__(self): return iter(self.real())
+    def __len__(self): return len(self.real())
+
+
+META[:] = load_meta() or [{"id": "svl26", "name": "SVL 26", "row": 1}]
+for _m in META:
+    _st = load(_m["row"]) or fresh()
+    _st.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
+    _st.setdefault("bids", {})  # player id -> [[team id, amount, time], ...] kept after the player leaves the block
+    tn.upgrade(_st["tournament"])
+    EVENTS[_m["id"]] = _st
+S = _Cur()
 check_storage()
+
+
+def use(eid):  # select the event a public (no token) call is about; no id means the first event
+    eid = eid or META[0]["id"]
+    if eid not in EVENTS:
+        raise HTTPException(400, "Unknown event")
+    CTX.set(eid)
 
 
 def inc(b):
@@ -205,15 +266,16 @@ def view(admin):
             "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]]),
             "storage": {"kind": "supabase" if SB_URL else "file", "error": SAVE_ERROR} if admin else None,
             "undo": {"label": HIST[-1][0] if HIST else None, "redo": REDO[-1][0] if REDO else None} if admin else None,
-            "logCount": len(S["log"])}
+            "logCount": len(S["log"]), "event": {"id": _cur_id(), "name": next(m["name"] for m in META if m["id"] == _cur_id())}}
 
 
-clients = set()  # (asyncio.Queue, is_admin)
+clients = set()  # (asyncio.Queue, is_admin, event id)
 
 
-def push():
-    for q, adm in clients:
-        q.put_nowait(json.dumps(view(adm)))
+def push():  # only the viewers of the event that changed
+    for q, adm, eid in clients:
+        if eid == _cur_id():
+            q.put_nowait(json.dumps(view(adm)))
 
 
 def fail(m):
@@ -434,7 +496,7 @@ if _origins:
 
 
 def new_token(a):
-    tok = secrets.token_hex(16)
+    tok = f"{_cur_id()}:{secrets.token_hex(16)}"
     S["tokens"][tok] = a
     save()
     return {"token": tok, **a}
@@ -452,25 +514,56 @@ def bids(pid: str, token: str):
 
 @app.get("/api/health")  # open in a browser to see where data is saved and whether saving works
 def health():
-    return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"]), "cors": _origins}
+    return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"]), "cors": _origins, "events": len(META)}
+
+
+@app.get("/api/event-list")  # public: the first screen lists the events
+def event_list():
+    return [{"id": m["id"], "name": m["name"], "teams": len(EVENTS[m["id"]]["teams"]), "players": len(EVENTS[m["id"]]["players"])} for m in META]
+
+
+@app.post("/api/event/new")  # the admin starts a fresh event (SVL 27): no players, bids, results or schedule
+def event_new(b: dict):
+    name = " ".join(str(b.get("name") or "").split())[:40]
+    if not slug(name):
+        fail("Give the event a name")
+    if b.get("pass") not in {st["admin"] for st in EVENTS.values()}:
+        raise HTTPException(401, "Wrong admin password")
+    with LOCK:
+        eid = slug(name)
+        if eid in EVENTS:
+            fail("An event with that name already exists")
+        st = fresh()
+        st["admin"] = b["pass"]
+        # same teams, captains and logos with full purses, or none (the admin adds them under Admin -> Teams)
+        st["teams"] = [{**{k: v for k, v in t.items() if k != "purse"}, "purse": PURSE} for t in EVENTS[META[0]["id"]]["teams"]] if b.get("sameTeams", True) else []
+        EVENTS[eid] = st
+        META.append({"id": eid, "name": name, "row": max(m["row"] for m in META) + 1})
+        CTX.set(eid)
+        save()
+        save_meta()
+    return {"id": eid, "name": name}
 
 
 @app.post("/api/login")  # admin only
 def login(b: dict):
+    use(b.get("event"))
     if b.get("user") == "admin" and b.get("pass") == S["admin"]:
         return new_token({"role": "admin"})
     raise HTTPException(401, "Wrong username or password")
 
 
 @app.get("/api/teams")  # public: the login page lists the teams
-def teams():
+def teams(event: str = ""):
+    use(event)
     return [{"id": t["id"], "name": t["name"], "captain": t["captain"], "logo": logo_of(t)} for t in S["teams"]]
 
 
 @app.post("/api/enter")  # captains enter their (view-only) team screen without a password
 def enter(b: dict):
-    if b.get("viewer"):  # spectator: same one-tap entry as a captain, but not tied to a team
-        return {"token": VIEWER, "role": "viewer"}
+    use(b.get("event"))
+    if b.get("viewer"):  # spectator: same one-tap entry as a captain, but not tied to a team (the first event keeps the plain "viewer" token)
+        return {"token": VIEWER if _cur_id() == META[0]["id"] else f"{_cur_id()}:{VIEWER}", "role": "viewer"}
     tm = team(b.get("team")) or fail("Unknown team")
     return new_token({"role": "team", "id": tm["id"]})
 
@@ -478,8 +571,11 @@ def enter(b: dict):
 VIEWER = "viewer"  # fixed token for the read-only spectator page: it can see everything a captain sees and change nothing
 
 
-def who(tok):
-    if tok == VIEWER:
+def who(tok):  # "<event>:<random>" (or "<event>:viewer"); a token with no event belongs to the first event, as before events existed
+    tok = str(tok or "")
+    eid, _, rest = tok.rpartition(":")
+    use(eid)
+    if rest == VIEWER:
         return {"role": "viewer"}
     a = S["tokens"].get(tok)
     if not a:
@@ -491,7 +587,7 @@ def who(tok):
 async def events(token: str):
     a = who(token)
     q = asyncio.Queue()
-    c = (q, a["role"] == "admin")
+    c = (q, a["role"] == "admin", _cur_id())
     clients.add(c)
     q.put_nowait(json.dumps(view(c[1])))
 
@@ -509,7 +605,17 @@ async def events(token: str):
 
 # ---- undo / redo: every admin change keeps a snapshot of the auction + tournament, so the last change can always be taken back ----
 LOCK = threading.Lock()
-HIST, REDO = [], []  # [(label, snapshot)], newest last; kept in memory (up to 50 steps), cleared if the server restarts
+class _PerEvent(collections.abc.MutableSequence):  # one undo list per event
+    def __init__(self): self.d = {}
+    def _l(self): return self.d.setdefault(_cur_id(), [])
+    def __getitem__(self, i): return self._l()[i]
+    def __setitem__(self, i, v): self._l()[i] = v
+    def __delitem__(self, i): del self._l()[i]
+    def __len__(self): return len(self._l())
+    def insert(self, i, v): self._l().insert(i, v)
+
+
+HIST, REDO = _PerEvent(), _PerEvent()  # [(label, snapshot)], newest last; kept in memory (up to 50 steps), cleared if the server restarts
 KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
 LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",

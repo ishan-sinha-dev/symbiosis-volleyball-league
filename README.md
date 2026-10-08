@@ -22,9 +22,18 @@ Visitor's browser ──► Netlify  (the web page: always on, opens instantly)
 
 ---
 
+## Events
+
+The first screen lists the **events** (for example SVL 26 and SVL 27). Each event is a complete, separate league: its own players, bids, purses, teams, fixtures, results, schedule, Player of the Match and undo history. Pick one to continue to its login.
+
+- **New event (admin):** on the first screen, enter a name (for example `SVL 27`) and the admin password. The new event starts empty: no players, bids, results or schedule, full purses. You can keep the same teams, captains and logos or start with no teams and add them under Admin → Teams.
+- Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
+- Spectator link: `https://<your-site>/#watch` for the first event, `https://<your-site>/#watch/svl27` for another (the id is the event name in lower case without spaces).
+- Live updates, undo and saving never mix events. In Supabase the events use rows of the same table (no new SQL); on your computer each event has its own `state.<n>.json` and the list is in `events.json`.
+
 ## Logging in
 
-The login page shows the team logos as a **tapering triangle of rows** that adjusts to any number of teams (tap yours to enter), with **Spectator** and **Admin** cards underneath.
+After choosing the event, the login page shows the team logos as a **tapering triangle of rows** that adjusts to any number of teams (tap yours to enter), with **Spectator** and **Admin** cards underneath.
 
 | Role | How they enter | What they can do |
 |---|---|---|
@@ -177,6 +186,7 @@ python test_undo.py        # undo / redo, clear log
 python test_bids.py        # bid history
 python test_teams.py       # add / remove teams
 python test_formats.py     # playoff formats and the live table
+python test_events.py      # separate events: data, logins, undo, live updates, saving
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
 python test_cors.py        # lets a page hosted on Netlify call the server
 ```

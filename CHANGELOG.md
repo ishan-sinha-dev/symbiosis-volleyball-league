@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Events:** the first screen now lists events (SVL 26, SVL 27 ...). The admin can create a new, empty event; each has its own players, bids, teams, tournament and undo history. Existing data stays in the first event.
 - **Playoff slots follow the points table live:** while the league is running, the qualifier graph and knockout cards show the current top teams (marked "current table") and update after every league match; they lock in when the league ends.
 - **Knockouts in Fixtures:** knockout matches with a date (for example 11 Oct) now also appear under that day in Fixtures & results, with score and player-of-the-match entry for the admin.
 - **Playoff format follows the teams:** the admin picks IPL style (top 4), two semi-finals and a Final (top 4) or a straight Final (top 2) under Tournament → Format; with fewer than 4 teams it is always a straight Final. The table highlight, qualifier graph, schedule and rules page all follow. Also restored the missing "Save rules" button on the scoring settings.
