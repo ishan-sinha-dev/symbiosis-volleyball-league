@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Direct score entry:** type the points of the set in play during live scoring, and enter every set's points for a match that has ended (or needs correcting); the result and set scores are saved together.
 - **No court field:** the schedule is just date and time (one court).
 - **Auction closing date:** the admin sets when the auction ends; afterwards the Auction page says it is closed and points to the Tournament page, and auction actions are refused.
 - **Live set scoring:** the admin scores a match point by point; everyone sees the set in play, finished sets and sets won live, and the result saves itself when the match is won.

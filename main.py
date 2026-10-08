@@ -463,7 +463,7 @@ def act(role, me, b):
             s["closeAt"] = int(b["closeAt"]) if b["closeAt"] else None
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveEndSet", "liveUndoSet", "liveStop"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "liveStop", "setScores"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
@@ -488,6 +488,12 @@ def act(role, me, b):
             if t == "livePoint":
                 tn.live_point(T, ids, b.get("match"), b.get("side"), b.get("delta", 1))
                 return
+            if t == "liveSetPoints":
+                tn.live_set(T, ids, b.get("match"), b.get("a"), b.get("b"))
+                return
+            if t == "setScores":
+                tn.set_scores(T, ids, b.get("match"), b.get("sets"))
+                return "Result saved with the set scores"
             if t == "liveEndSet":
                 return "Match finished: result saved" if tn.live_end_set(T, ids, b.get("match")) else "Set saved"
             if t == "liveUndoSet":
@@ -663,11 +669,11 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
           "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
-          "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "liveEndSet": "set score"}
+          "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "liveEndSet": "set score", "setScores": "set scores"}
 
 
 # live point-by-point scoring: kept in memory only (no undo step, no database write per point). The finished match is saved with its result.
-QUIET = {"livePoint", "liveUndoSet", "liveStop"}
+QUIET = {"livePoint", "liveSetPoints", "liveUndoSet", "liveStop"}
 
 
 def snap():

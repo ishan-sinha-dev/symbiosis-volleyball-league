@@ -213,3 +213,8 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 .livename { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
 .lpts { font-size:28px; min-width:36px; text-align:center }
 .livectl .row button { padding:6px 9px; font-size:13px } .livectl .livecol button { padding:8px 14px }
+
+.lptsin { width:64px; text-align:center; font-size:24px; font-weight:800; padding:4px 2px }
+.setentry { margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:8px 10px }
+.setentry summary { cursor:pointer; color:var(--acc); font-size:13px }
+.setentry[open] summary { margin-bottom:6px }

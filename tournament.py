@@ -417,6 +417,39 @@ def live_end_set(T, ids, key):
     return True
 
 
+def live_set(T, ids, key, a, b):
+    """Type the points of the set in progress directly (instead of +1 clicks)."""
+    _live_target(T, ids, key)
+    try:
+        a, b = int(a), int(b)
+    except (TypeError, ValueError):
+        raise ValueError("Points must be whole numbers")
+    if not (0 <= a <= 99 and 0 <= b <= 99):
+        raise ValueError("Points must be between 0 and 99")
+    T["live"].setdefault(key, {"sets": [], "cur": [0, 0]})["cur"] = [a, b]
+
+
+def set_scores(T, ids, key, sets):
+    """A match already played (or never scored live): type the points of every set. Sets won are worked out, the result is saved
+    (replacing any earlier one) and the set scores are kept on the match."""
+    n = T["settings"]["koSets"][key] if key in DEPENDS else T["settings"]["setsToWin"]
+    try:
+        sets = [[int(x), int(y)] for x, y in sets]
+    except (TypeError, ValueError):
+        raise ValueError("Set scores must be whole numbers")
+    if not sets or any(not (0 <= x <= 99 and 0 <= y <= 99) or x == y for x, y in sets):
+        raise ValueError("Every set needs two different scores between 0 and 99")
+    wa = wb = 0
+    for x, y in sets:
+        if n in (wa, wb):
+            raise ValueError("The match was already decided before the last set")
+        wa, wb = wa + (x > y), wb + (y > x)
+    if max(wa, wb) != n:
+        raise ValueError(f"The match is not finished: a team needs {n} sets to win")
+    set_result(T, ids, key, wa, wb)
+    T["sets"][key] = sets
+
+
 def live_undo_set(T, key):
     """Take the last finished set back into the set in progress (a set closed by mistake)."""
     L = T["live"].get(key)

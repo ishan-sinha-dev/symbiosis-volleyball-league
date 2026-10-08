@@ -585,7 +585,7 @@ function Tournament({ s, act, admin }) {
             <div key={d || 'none'}>
               <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}{admin && d && <PushDay d={d} T={T} act={act} />}</h3>
               <div className="grid">
-                {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} live={T.live[m.id]} sets={T.sets[m.id]} />)}
+                {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} live={T.live[m.id]} sets={T.sets[m.id]} maxSets={2 * st.setsToWin - 1} />)}
                 {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} live={T.live[n.key]} sets={T.sets[n.key]} />)}
               </div>
             </div>
@@ -803,7 +803,7 @@ function PotmEntry({ k, a, b, value, s, act }) {
   )
 }
 
-function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets }) {
+function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, maxSets }) {
   const done = m.sa != null
   const [other, setOther] = useState('')
   return (
@@ -815,6 +815,7 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets })
       <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? 'In play' : 'Upcoming'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
+      {admin && !live && <SetScoreEntry k={m.id} a={tm(m.a).name} b={tm(m.b).name} sets={sets} maxSets={maxSets} act={act} />}
       {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
       {admin && <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />}
       {admin && (
@@ -841,6 +842,7 @@ function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
       <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? 'In play' : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && n.a && n.b && !n.provisional && !n.winner && <LiveControls k={n.key} a={tm(n.a).name} b={tm(n.b).name} live={live} act={act} />}
+      {admin && n.a && n.b && !n.provisional && !live && <SetScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sets={sets} maxSets={2 * n.setsToWin - 1} act={act} />}
       {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
       {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
     </div>
@@ -861,12 +863,37 @@ function SetScores({ live, sets }) {
   )
 }
 
+// every set typed in directly (for a match that was not scored live, or to correct one that has ended): sets won are worked out and the result saved
+function SetScoreEntry({ k, a, b, sets, maxSets, act }) {
+  const blank = () => Array.from({ length: maxSets }, (_, i) => (sets && sets[i]) ? [String(sets[i][0]), String(sets[i][1])] : ['', ''])
+  const [rows, setRows] = useState(blank)
+  useEffect(() => setRows(blank()), [JSON.stringify(sets), maxSets])
+  const filled = rows.filter(r => r[0] !== '' && r[1] !== '')
+  return (
+    <details className="setentry">
+      <summary>Enter set scores</summary>
+      <p className="hint">Points of each set, in order. Sets won and the result are worked out and saved.</p>
+      {rows.map((r, i) => (
+        <div className="row" key={i} style={{ marginBottom: 4 }}>
+          <span className="mut" style={{ width: 42 }}>Set {i + 1}</span>
+          <input type="number" min="0" max="99" placeholder={a} aria-label={`Set ${i + 1} ${a}`} value={r[0]} onChange={e => setRows(rows.map((x, j) => j === i ? [e.target.value, x[1]] : x))} style={{ width: 66 }} />
+          <span>–</span>
+          <input type="number" min="0" max="99" placeholder={b} aria-label={`Set ${i + 1} ${b}`} value={r[1]} onChange={e => setRows(rows.map((x, j) => j === i ? [x[0], e.target.value] : x))} style={{ width: 66 }} />
+        </div>
+      ))}
+      <button className="pri" disabled={!filled.length} onClick={() => act({ type: 'setScores', match: k, sets: filled.map(r => [+r[0], +r[1]]) })}>Save result</button>
+    </details>
+  )
+}
+
 function LiveControls({ k, a, b, live, act }) {
   if (!live) return <div className="row" style={{ marginTop: 8 }}><button onClick={() => act({ type: 'livePoint', match: k, side: 'a', delta: 0 })}>▶ Start live scoring</button></div>
   const pt = (side, delta) => act({ type: 'livePoint', match: k, side, delta })
   const Side = ({ side, name }) => (
     <div className="livecol"><span className="livename">{name}</span>
-      <div className="row"><button onClick={() => pt(side, -1)} aria-label={'Take a point off ' + name}>−</button><b className="lpts">{live.cur[side === 'a' ? 0 : 1]}</b><button className="pri" onClick={() => pt(side, 1)} aria-label={'Point to ' + name}>+1</button></div></div>
+      <div className="row"><button onClick={() => pt(side, -1)} aria-label={'Take a point off ' + name}>−</button><input key={live.cur[side === 'a' ? 0 : 1]} className="lptsin" type="number" min="0" max="99" defaultValue={live.cur[side === 'a' ? 0 : 1]} aria-label={'Points for ' + name}
+          onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+          onBlur={e => { const v = e.target.value; if (v !== '' && +v !== live.cur[side === 'a' ? 0 : 1]) act({ type: 'liveSetPoints', match: k, a: side === 'a' ? +v : live.cur[0], b: side === 'b' ? +v : live.cur[1] }) }} /><button className="pri" onClick={() => pt(side, 1)} aria-label={'Point to ' + name}>+1</button></div></div>
   )
   return (
     <div className="livectl">

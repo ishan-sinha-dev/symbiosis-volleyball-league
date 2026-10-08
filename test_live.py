@@ -52,4 +52,19 @@ m3 = T()["matches"][2]["id"]; A(type="livePoint", match=m3, side="a", delta=0); 
 ok("stop live scoring", m3 not in view()["live"])
 A(type="livePoint", match=m3, side="a", delta=0); A(type="genFixtures")
 ok("new fixtures drop live scores", view()["live"] == {})
+m4 = T()["matches"][3]["id"]
+A(type="livePoint", match=m4, side="a", delta=0)
+ok("typed points for the set in play", A(type="liveSetPoints", match=m4, a=12, b=9).status_code == 200 and view()["live"][m4]["cur"] == [12, 9])
+ok("typed points must be sensible", A(type="liveSetPoints", match=m4, a=-1, b=9).status_code == 400 and A(type="liveSetPoints", match=m4, a="x", b=9).status_code == 400)
+ok("typed points make no undo steps", (lambda n: (A(type="liveSetPoints", match=m4, a=13, b=9), len(main.HIST) == n)[1])(len(main.HIST)))
+m5 = T()["matches"][4]["id"]
+r = A(type="setScores", match=m5, sets=[[15, 12], [10, 15], [15, 9]])
+mm = next(x for x in view()["matches"] if x["id"] == m5)
+ok("direct entry of every set saves the result and the set scores", r.status_code == 200 and (mm["sa"], mm["sb"]) == (2, 1) and view()["sets"][m5] == [[15, 12], [10, 15], [15, 9]])
+ok("it also corrects an ended match", A(type="setScores", match=m5, sets=[[10, 15], [9, 15]]).status_code == 200 and (next(x for x in view()["matches"] if x["id"] == m5)["sa"], next(x for x in view()["matches"] if x["id"] == m5)["sb"]) == (0, 2))
+ok("entering a result replaces a live one", (A(type="livePoint", match=m5, side="a", delta=0).status_code == 400))
+for bad in ([[15, 12]], [[15, 12], [15, 10], [15, 3]], [[15, 15], [15, 1]], [[15, 12], [-1, 3]], [], [["a", 1], [2, 3]]):
+    ok(f"bad set scores refused: {bad}", A(type="setScores", match=m5, sets=bad).status_code == 400)
+ok("a captain cannot enter scores", A(cap, type="setScores", match=m5, sets=[[15, 1], [15, 1]]).status_code == 400)
+ok("knockouts follow their own length", A(type="setScores", match="q1", sets=[[25, 1], [25, 1], [25, 1]]).status_code == 400)  # teams not decided yet
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")
