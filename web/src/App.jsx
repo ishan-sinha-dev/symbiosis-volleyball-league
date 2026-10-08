@@ -354,6 +354,7 @@ function Auction({ s, act, admin, me, col }) {
                       <TeamMark t={t} size={26} /> <b>{t.name}</b><br /><small className="mut">{inr(t.purse)} left</small></button>
                   ))}
                 </div>
+                <JumpBid s={s} cur={cur} act={act} />
                 <div className="row" style={{ justifyContent: 'center' }}>
                   <button className="ok big" disabled={!cur.team} onClick={() => act({ type: 'sold' })}>🔨 SOLD</button>
                   <button className="bad big" onClick={() => act({ type: 'unsold' })}>UNSOLD</button>
@@ -385,6 +386,21 @@ function Auction({ s, act, admin, me, col }) {
       <h3>📜 Live log {admin && s.log.length > 0 && <button style={{ marginLeft: 12 }} onClick={() => ask('Clear the live log? Sales, purses and results stay as they are.').then(y => y && act({ type: 'clearLog' }))}>Clear log</button>}</h3>
       <div className="card log">{!s.log.length && <span className="mut">Nothing yet — activity will appear here as the auction runs.</span>}{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> — {fmtLog(l.m)}</div>)}</div>
     </>
+  )
+}
+
+// a team goes straight to an amount (it must be one the normal bid steps reach); the server checks and names the nearest valid step
+function JumpBid({ s, cur, act }) {
+  const [team, setTeam] = useState(''), [amt, setAmt] = useState('')
+  return (
+    <div className="row" style={{ justifyContent: 'center', margin: '4px 0 14px' }}>
+      <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team">
+        <option value="">Jump bid by…</option>{s.teams.filter(t => t.id !== cur.team).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+      <input type="number" placeholder="Amount" value={amt} onChange={e => setAmt(e.target.value)} style={{ width: 130 }} />
+      {amt && <span className="mut">= {inr(amt)}</span>}
+      <button disabled={!team || !amt} onClick={async () => { if (await act({ type: 'bid', team, amount: +amt })) setAmt('') }}>Bid to this amount</button>
+    </div>
   )
 }
 

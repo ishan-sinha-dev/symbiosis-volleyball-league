@@ -293,6 +293,19 @@ def act(role, me, b):
         if cur["team"] == tm["id"]:
             fail("Already the highest bidder")
         amt = cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"]
+        if b.get("amount") not in (None, ""):  # a jump bid: straight to an amount, which must be one the normal bid steps would reach
+            target = int(b["amount"])
+            if target < amt:
+                fail(f"The bid must be at least {inr(amt)}")
+            if target > tm["purse"]:
+                fail(f"{tm['name']} has only {inr(tm['purse'])} left")
+            while amt < target:
+                step = inc(amt)
+                if step < 1:
+                    fail("Bid steps must be above zero")
+                amt += step
+            if amt != target:
+                fail(f"{inr(target)} is not on the bid steps. The nearest step above is {inr(amt)}")
         if amt > tm["purse"]:
             fail(f"{tm['name']} has only {inr(tm['purse'])} left")
         if S["settings"]["maxSquad"] and squad(tm) >= S["settings"]["maxSquad"]:

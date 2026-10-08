@@ -51,6 +51,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Prices in words:** shown as "₹ 1 Lakh 35 Thousand", never raw digits.
 - **Purses:** every team starts with ₹20 Lakh. A bid can never exceed a team's remaining purse. Optional maximum squad size.
 - **Tiered bid steps:** starting price ₹20,000; +₹20,000 below ₹1 Lakh, +₹35,000 from ₹1 Lakh to ₹3 Lakh, +₹50,000 from ₹3 Lakh. Base price, steps and limits are editable.
+- **Jump bid:** under the team buttons, pick a team and type an amount to take the bid straight there. The amount must be one the normal bid steps would reach (for example from ₹1 Lakh: 1.35, 1.70, 2.05 ... Lakh); otherwise the nearest valid step is shown. It counts as one bid in the history.
 - **Selling:** tap a team to bid, then **SOLD** or **UNSOLD**. Or **Sell directly** to give a player to a team for any agreed amount. Undo the last bid, or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
 - **Unsold list:** the admin can assign any unsold player to a team later, or return them all to the pool.
 - **Highest bid, male and female:** two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
