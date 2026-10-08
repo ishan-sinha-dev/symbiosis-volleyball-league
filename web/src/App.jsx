@@ -625,12 +625,12 @@ function PushDay({ d, T, act }) {
 }
 
 function ScheduleRow({ it, Name, admin, act, all }) {
-  const [when, setWhen] = useState(it.when || ''), [court, setCourt] = useState(it.court || ''), [more, setMore] = useState(false), [mins, setMins] = useState(30), [other, setOther] = useState('')
-  useEffect(() => { setWhen(it.when || ''); setCourt(it.court || '') }, [it.when, it.court])
+  const [when, setWhen] = useState(it.when || ''), [more, setMore] = useState(false), [mins, setMins] = useState(30), [other, setOther] = useState('')
+  useEffect(() => { setWhen(it.when || '') }, [it.when])
   const done = it.sa != null
   return (
     <div className="card sched">
-      <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}{it.court && ` · ${it.court}`}</div>
+      <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}</div>
       <div className="row" style={{ gap: 10, margin: '4px 0' }}>
         <Name id={it.a} label={it.aLabel} /><b>{done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
       </div>
@@ -638,9 +638,8 @@ function ScheduleRow({ it, Name, admin, act, all }) {
       {admin && (
         <div className="row" style={{ marginTop: 6 }}>
           <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
-          <input placeholder="Court / venue" value={court} onChange={e => setCourt(e.target.value)} style={{ width: 130 }} />
-          <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when, court })}>Save</button>
-          {(it.when || it.court) && <button onClick={() => act({ type: 'setSchedule', match: it.key, when: '', court: '' })}>Clear</button>}
+          <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when })}>Save</button>
+          {it.when && <button onClick={() => act({ type: 'setSchedule', match: it.key, when: '' })}>Clear</button>}
           <button onClick={() => setMore(!more)}>{more ? 'Hide move options' : '↔ Move'}</button>
         </div>
       )}
@@ -809,7 +808,7 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets })
   const [other, setOther] = useState('')
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <span className="livebadge">● LIVE</span>}</div>
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
       <SetScores live={live} sets={sets} />
@@ -835,7 +834,7 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets })
 function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`} · {bestOf(n.setsToWin)}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`} · {bestOf(n.setsToWin)}{live && <span className="livebadge">● LIVE</span>}</div>
       <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? (live ? setWins(live)[0] : '-')}</b></div>
       <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? (live ? setWins(live)[1] : '-')}</b></div>
       <SetScores live={live} sets={sets} />

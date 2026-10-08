@@ -81,7 +81,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 - **Player of the match:** the admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match; it saves as soon as it is chosen. It shows for everyone on the match card, in the schedule and on the qualifier graph.
 - **Player of the match leaderboard:** a **⭐ Player of the match** view in the Tournament tab ranks players by awards (🥇🥈🥉, ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
 - **Format:** the rules above written out from the current settings.
-- **Schedule:** date, time and court for every match, grouped by day for everyone.
+- **Schedule:** date and time for every match, grouped by day for everyone.
   - **Auto-fill:** first match time, minutes per match and matches per day for the league, plus an optional separate day and gaps for the knockouts.
   - **Move matches:** nudge one match, delay or bring forward a match and all later ones, or swap two matches (from Fixtures or Schedule).
   - **Match numbers renumber automatically:** numbers follow the play order and are never stored, so a swap fixes them by itself.
