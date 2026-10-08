@@ -628,6 +628,9 @@ function ScheduleRow({ it, Name, admin, act, all }) {
   const [when, setWhen] = useState(it.when || ''), [more, setMore] = useState(false), [mins, setMins] = useState(30), [other, setOther] = useState('')
   useEffect(() => { setWhen(it.when || '') }, [it.when])
   const done = it.sa != null
+  const [unlocked, setUnlocked] = useState(false)
+  useEffect(() => setUnlocked(false), [it.sa, it.sb, it.when])
+  const can = admin && (!done || unlocked)
   return (
     <div className="card sched">
       <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}</div>
@@ -635,7 +638,10 @@ function ScheduleRow({ it, Name, admin, act, all }) {
         <Name id={it.a} label={it.aLabel} /><b>{done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
       </div>
       {it.potm && <div className="potm">⭐ Player of the match: <b>{it.potm}</b></div>}
-      {admin && (
+      {admin && done && (unlocked
+        ? <div className="row" style={{ marginTop: 6 }}><button onClick={() => setUnlocked(false)}>🔒 Lock again</button></div>
+        : <div className="row lockbar"><span className="mut">🔒 Saved and locked</span><button onClick={() => setUnlocked(true)}>Unlock to edit</button></div>)}
+      {can && (
         <div className="row" style={{ marginTop: 6 }}>
           <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
           <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when })}>Save</button>
@@ -643,7 +649,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
           <button onClick={() => setMore(!more)}>{more ? 'Hide move options' : '↔ Move'}</button>
         </div>
       )}
-      {admin && more && (
+      {can && more && (
         <div className="movebox">
           <div className="row">
             <span className="mut">This match:</span>
@@ -815,20 +821,31 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, m
       <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
-      {admin && !live && <SetScoreEntry k={m.id} a={tm(m.a).name} b={tm(m.b).name} sets={sets} maxSets={maxSets} act={act} />}
-      {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
-      {admin && <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />}
       {admin && (
-        <div className="row" style={{ marginTop: 8 }}>
-          <select value={other} onChange={e => setOther(e.target.value)} style={{ minWidth: 0, flex: 1 }} aria-label="Swap with">
-            <option value="">Swap with…</option>
-            {all.filter(x => x.id !== m.id).map(x => <option key={x.id} value={x.id}>Match {x.no}: {tm(x.a).name} v {tm(x.b).name}</option>)}
-          </select>
-          <button disabled={!other} onClick={() => { act({ type: 'swapSchedule', match: m.id, other }); setOther('') }}>Swap</button>
-        </div>
+        <Lockable locked={done} deps={[m.sa, m.sb, potm, JSON.stringify(sets)]}>
+          {!live && <SetScoreEntry k={m.id} a={tm(m.a).name} b={tm(m.b).name} sets={sets} maxSets={maxSets} act={act} />}
+          <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />
+          <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />
+          <div className="row" style={{ marginTop: 8 }}>
+            <select value={other} onChange={e => setOther(e.target.value)} style={{ minWidth: 0, flex: 1 }} aria-label="Swap with">
+              <option value="">Swap with…</option>
+              {all.filter(x => x.id !== m.id).map(x => <option key={x.id} value={x.id}>Match {x.no}: {tm(x.a).name} v {tm(x.b).name}</option>)}
+            </select>
+            <button disabled={!other} onClick={() => { act({ type: 'swapSchedule', match: m.id, other }); setOther('') }}>Swap</button>
+          </div>
+        </Lockable>
       )}
     </div>
   )
+}
+
+// a saved match is read-only until the admin unlocks it; it locks again as soon as a change is saved
+function Lockable({ locked, deps, children }) {
+  const [open, setOpen] = useState(false)
+  useEffect(() => setOpen(false), deps)
+  if (!locked) return children
+  if (!open) return <div className="row lockbar"><span className="mut">🔒 Saved and locked</span><button onClick={() => setOpen(true)}>Unlock to edit</button></div>
+  return <>{children}<div className="row" style={{ marginTop: 8 }}><button onClick={() => setOpen(false)}>🔒 Lock again</button></div></>
 }
 
 // a knockout match shown among the dated fixtures (the full graph is on the Qualifier graph tab)
@@ -842,9 +859,13 @@ function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
       <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && n.a && n.b && !n.provisional && !n.winner && <LiveControls k={n.key} a={tm(n.a).name} b={tm(n.b).name} live={live} act={act} />}
-      {admin && n.a && n.b && !n.provisional && !live && <SetScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sets={sets} maxSets={2 * n.setsToWin - 1} act={act} />}
-      {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
-      {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
+      {admin && n.a && n.b && !n.provisional && (
+        <Lockable locked={!!n.winner} deps={[n.sa, n.sb, potm, JSON.stringify(sets)]}>
+          {!live && <SetScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sets={sets} maxSets={2 * n.setsToWin - 1} act={act} />}
+          <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />
+          <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />
+        </Lockable>
+      )}
     </div>
   )
 }
