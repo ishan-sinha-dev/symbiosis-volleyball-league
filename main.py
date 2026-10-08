@@ -450,7 +450,7 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "setPotm"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
@@ -471,6 +471,9 @@ def act(role, me, b):
             if t == "shiftSchedule":
                 n = tn.shift_schedule(T, b.get("match"), b.get("minutes"), bool(b.get("cascade")))
                 return f"Moved {n} match{'es' if n != 1 else ''}"
+            if t == "postponeDay":
+                n, to = tn.postpone_day(T, b.get("date"), b.get("to"), b.get("gap"))
+                return f"Moved {n} match{'es' if n != 1 else ''} to {to}"
             if t == "pullForward":
                 n, _, cur_end = tn.pull_forward(T, b.get("date"), b.get("count"), b.get("gap"), b.get("until"), b.get("closeGap", True) is not False)
                 return f"Moved {n} match{'es' if n != 1 else ''} into {cur_end.day} {cur_end.strftime('%b')}, finishing about {cur_end.strftime('%H:%M')}"
@@ -635,7 +638,7 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
           "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
-          "swapSchedule": "match swap", "pullForward": "matches pulled forward"}
+          "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day"}
 
 
 def snap():

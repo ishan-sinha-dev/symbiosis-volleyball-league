@@ -83,6 +83,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
   - **Auto-fill:** first match time, minutes per match and matches per day for the league, plus an optional separate day and gaps for the knockouts.
   - **Move matches:** nudge one match, delay or bring forward a match and all later ones, or swap two matches (from Fixtures or Schedule).
   - **Match numbers renumber automatically:** numbers follow the play order and are never stored, so a swap fixes them by itself.
+  - **Push unplayed to next day:** each day heading has a button (admin) that moves that day's unplayed league matches to the next day, ahead of that day's own matches, which slide later to make room. Played matches and knockouts never move, and match numbers follow. If the next day is a knockout day it asks for another.
   - **Pull matches forward:** if a day finishes early, the next unplayed league matches move into the spare time at the end of that day (up to a chosen end time), and the next day starts at its usual time again. Knockouts and played matches never move.
 - If a result change alters who qualifies, the dependent knockout results are cleared so the graph never shows an impossible result.
 
@@ -187,6 +188,7 @@ python test_undo.py        # undo / redo, clear log
 python test_bids.py        # bid history
 python test_teams.py       # add / remove teams
 python test_formats.py     # playoff formats and the live table
+python test_postpone.py    # push unplayed matches to the next day
 python test_events.py      # separate events: data, logins, undo, live updates, saving
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
 python test_cors.py        # lets a page hosted on Netlify call the server

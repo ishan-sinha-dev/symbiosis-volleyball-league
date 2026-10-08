@@ -317,6 +317,49 @@ def pull_forward(T, date, count, gap, until, close_gap=True):
     return len(moved), moved[0][1], cursor
 
 
+def postpone_day(T, date, to=None, gap=None):
+    """Rain-out or no-show: every league match on `date` that was not played moves to the next day (or `to`), ahead of that day's own
+    unplayed matches, which slide later by the time the moved ones take. Played matches and knockouts never move.
+    gap = minutes per match (default: the spacing of that day's matches, else 24)."""
+    D = lambda d: datetime.datetime.strptime(d, "%Y-%m-%d")
+    try:
+        day = D(date)
+        to = to or (day + datetime.timedelta(days=1)).strftime("%Y-%m-%d")
+        D(to)
+    except (TypeError, ValueError):
+        raise ValueError("Pick a valid day")
+    if to == date:
+        raise ValueError("Pick a different day to move them to")
+    sched, played = T["schedule"], {m["id"] for m in T["matches"] if m["sa"] is not None}
+    league = lambda d: sorted((v["when"], k) for k, v in sched.items() if k not in DEPENDS and v.get("when", "").startswith(d))
+    moved, there = [(w, k) for w, k in league(date) if k not in played], league(to)
+    if not moved:
+        raise ValueError("Nothing to push: every match on that day is played or none is scheduled")
+    if any(k in DEPENDS and v.get("when", "").startswith(to) for k, v in sched.items()):
+        raise ValueError("That day has knockout matches. Pick another day")
+    if gap in (None, ""):
+        times = [datetime.datetime.strptime(w, FORMAT) for w, _ in league(date)]
+        gap = min((b - a for a, b in zip(times, times[1:])), default=datetime.timedelta(minutes=24)) // datetime.timedelta(minutes=1)
+    try:
+        step = datetime.timedelta(minutes=int(gap))
+    except (TypeError, ValueError):
+        raise ValueError("Minutes per match must be a whole number")
+    if not 1 <= step.total_seconds() / 60 <= 600:
+        raise ValueError("Minutes per match must be 1-600")
+    free = [(w, k) for w, k in there if k not in played]
+    if free:
+        start = datetime.datetime.strptime(free[0][0], FORMAT)
+        for w, k in free:  # the day's own unplayed matches slide later
+            sched[k]["when"] = (datetime.datetime.strptime(w, FORMAT) + step * len(moved)).strftime(FORMAT)
+    elif there:
+        start = datetime.datetime.strptime(there[-1][0], FORMAT) + step
+    else:
+        start = datetime.datetime.strptime(to + moved[0][0][10:], FORMAT)
+    for i, (_, k) in enumerate(moved):
+        sched[k]["when"] = (start + step * i).strftime(FORMAT)
+    return len(moved), to
+
+
 def set_potm(T, key, name):
     """Player of the match: free text written by the admin (blank clears it). key is a league match id or a playoff key."""
     if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):

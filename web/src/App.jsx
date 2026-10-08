@@ -571,7 +571,7 @@ function Tournament({ s, act, admin }) {
           {!T.matches.length && <div className="card mut">No fixtures yet.</div>}
           {fixDays.map(d => (
             <div key={d || 'none'}>
-              <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}</h3>
+              <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}{admin && d && <PushDay d={d} T={T} act={act} />}</h3>
               <div className="grid">
                 {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} />)}
                 {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} />)}
@@ -604,6 +604,12 @@ function Tournament({ s, act, admin }) {
       )}
     </>
   )
+}
+
+// the day did not happen: its unplayed league matches move to the next day (the server keeps played matches and knockouts where they are)
+function PushDay({ d, T, act }) {
+  if (!T.matches.some(m => m.sa == null && (T.schedule[m.id]?.when || '').startsWith(d))) return null
+  return <button style={{ marginLeft: 12, fontSize: 13 }} onClick={async () => { if (await ask(`Push the matches of ${fmtDay(d + 'T00:00')} that were not played to the next day? That day's own matches move later to make room.`)) act({ type: 'postponeDay', date: d }) }}>Push unplayed to next day ›</button>
 }
 
 function ScheduleRow({ it, Name, admin, act, all }) {
@@ -713,7 +719,7 @@ function Schedule({ T, Name, admin, act, tm }) {
       {!items.length && <div className="card mut">No matches yet.</div>}
       {days.map(d => (
         <div key={d}>
-          <h3>📅 {fmtDay(d + 'T00:00')}</h3>
+          <h3>📅 {fmtDay(d + 'T00:00')}{admin && <PushDay d={d} T={T} act={act} />}</h3>
           <div className="grid">{dated.filter(i => i.when.startsWith(d)).map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} all={all} />)}</div>
         </div>
       ))}
