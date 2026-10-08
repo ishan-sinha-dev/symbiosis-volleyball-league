@@ -198,3 +198,18 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 .evlist button b { font-size:20px }
 .linkbtn { background:none; border:0; color:var(--acc); padding:2px 6px; font-size:13px; cursor:pointer }
 .evchip { background:var(--acc); color:#1a1200; font-weight:700 }
+
+/* live set scoring */
+.livebadge { color:var(--bad); font-weight:800; margin-left:8px; animation:pulse 1.4s infinite }
+@keyframes pulse { 50% { opacity:.35 } }
+.setline { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px }
+.setchip { background:rgba(255,255,255,.06); border-radius:8px; padding:3px 8px; font-size:13px }
+.setchip small { color:var(--mut); margin-right:4px }
+.setchip.now { background:rgba(255,183,3,.15); color:var(--acc) }
+.livectl { margin-top:10px; padding:10px; border:1px dashed var(--line); border-radius:12px }
+.livegrid { display:grid; gap:8px }
+.livecol { display:flex; justify-content:space-between; align-items:center; gap:8px; min-width:0 }
+.livecol .row { flex-wrap:nowrap; gap:6px }
+.livename { font-size:13px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0 }
+.lpts { font-size:28px; min-width:36px; text-align:center }
+.livectl .row button { padding:6px 9px; font-size:13px } .livectl .livecol button { padding:8px 14px }

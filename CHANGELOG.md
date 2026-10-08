@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Live set scoring:** the admin scores a match point by point; everyone sees the set in play, finished sets and sets won live, and the result saves itself when the match is won.
 - **Push unplayed matches to the next day:** a button on each day in Fixtures and Schedule moves that day's unplayed league matches to the next day; played matches and knockouts stay.
 - **Compact bid buttons:** the team buttons on the Auction stage show just the logo and name (purse left is in the tooltip and in the team boxes below).
 - **Jump bid:** a team can go straight to a chosen amount, validated against the same bid steps; one entry in the bid history.

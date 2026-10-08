@@ -573,8 +573,8 @@ function Tournament({ s, act, admin }) {
             <div key={d || 'none'}>
               <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}{admin && d && <PushDay d={d} T={T} act={act} />}</h3>
               <div className="grid">
-                {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} />)}
-                {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} />)}
+                {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} live={T.live[m.id]} sets={T.sets[m.id]} />)}
+                {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} live={T.live[n.key]} sets={T.sets[n.key]} />)}
               </div>
             </div>
           ))}
@@ -792,16 +792,18 @@ function PotmEntry({ k, a, b, value, s, act }) {
   )
 }
 
-function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s }) {
+function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets }) {
   const done = m.sa != null
   const [other, setOther] = useState('')
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`}</div>
-      <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : '-'}</b></div>
-      <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : '-'}</b></div>
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : 'Upcoming'}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
+      <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
+      <SetScores live={live} sets={sets} />
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? 'In play' : 'Upcoming'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
+      {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
       {admin && <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />}
       {admin && <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />}
       {admin && (
@@ -818,16 +820,51 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s }) {
 }
 
 // a knockout match shown among the dated fixtures (the full graph is on the Qualifier graph tab)
-function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s }) {
+function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`} · {bestOf(n.setsToWin)}</div>
-      <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
-      <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{sched?.court && ` · ${sched.court}`} · {bestOf(n.setsToWin)}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? (live ? setWins(live)[0] : '-')}</b></div>
+      <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? (live ? setWins(live)[1] : '-')}</b></div>
+      <SetScores live={live} sets={sets} />
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? 'In play' : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
+      {admin && n.a && n.b && !n.provisional && !n.winner && <LiveControls k={n.key} a={tm(n.a).name} b={tm(n.b).name} live={live} act={act} />}
       {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
       {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={potm} s={s} act={act} />}
+    </div>
+  )
+}
+
+// live set scoring: the admin adds points as they happen; everyone sees the current set, finished sets and sets won
+const setWins = live => [live.sets.filter(x => x[0] > x[1]).length, live.sets.filter(x => x[1] > x[0]).length]
+
+function SetScores({ live, sets }) {
+  const done = live ? live.sets : sets
+  if (!live && !(sets && sets.length)) return null
+  return (
+    <div className="setline">
+      {done.map((x, i) => <span key={i} className="setchip"><small>Set {i + 1}</small> {x[0]}–{x[1]}</span>)}
+      {live && <span className="setchip now"><small>Set {live.sets.length + 1}</small> <b>{live.cur[0]}–{live.cur[1]}</b></span>}
+    </div>
+  )
+}
+
+function LiveControls({ k, a, b, live, act }) {
+  if (!live) return <div className="row" style={{ marginTop: 8 }}><button onClick={() => act({ type: 'livePoint', match: k, side: 'a', delta: 0 })}>▶ Start live scoring</button></div>
+  const pt = (side, delta) => act({ type: 'livePoint', match: k, side, delta })
+  const Side = ({ side, name }) => (
+    <div className="livecol"><span className="livename">{name}</span>
+      <div className="row"><button onClick={() => pt(side, -1)} aria-label={'Take a point off ' + name}>−</button><b className="lpts">{live.cur[side === 'a' ? 0 : 1]}</b><button className="pri" onClick={() => pt(side, 1)} aria-label={'Point to ' + name}>+1</button></div></div>
+  )
+  return (
+    <div className="livectl">
+      <div className="livegrid"><Side side="a" name={a} /><Side side="b" name={b} /></div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <button className="ok" disabled={live.cur[0] === live.cur[1]} onClick={() => act({ type: 'liveEndSet', match: k })}>End set {live.sets.length + 1}</button>
+        <button disabled={!live.sets.length} onClick={() => act({ type: 'liveUndoSet', match: k })}>↶ Reopen set</button>
+        <button className="bad" onClick={() => act({ type: 'liveStop', match: k })}>Stop</button>
+      </div>
     </div>
   )
 }

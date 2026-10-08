@@ -450,17 +450,18 @@ def act(role, me, b):
             s["tiers"] = b["tiers"]
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveEndSet", "liveUndoSet", "liveStop"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
                 T["matches"], T["playoffs"] = tn.fixtures(ids), {}
                 T["order"] = [x["id"] for x in T["matches"]]
                 T["schedule"] = {k: v for k, v in T["schedule"].items() if k in tn.active(T, len(ids))}
-                T["potm"] = {k: v for k, v in T["potm"].items() if k in tn.active(T, len(ids))}  # old league dates no longer match the new fixtures
+                T["potm"] = {k: v for k, v in T["potm"].items() if k in tn.active(T, len(ids))}
+                T["live"], T["sets"] = {}, {}  # old league dates no longer match the new fixtures
                 return f"Created {len(T['matches'])} fixtures"
             if t == "resetTournament":
-                T["matches"], T["playoffs"], T["schedule"], T["order"], T["potm"] = [], {}, {}, [], {}
+                T["matches"], T["playoffs"], T["schedule"], T["order"], T["potm"], T["live"], T["sets"] = [], {}, {}, [], {}, {}, {}
                 return "Tournament reset"
             if t == "setPotm":
                 tn.set_potm(T, b.get("match"), b.get("name"))
@@ -471,6 +472,17 @@ def act(role, me, b):
             if t == "shiftSchedule":
                 n = tn.shift_schedule(T, b.get("match"), b.get("minutes"), bool(b.get("cascade")))
                 return f"Moved {n} match{'es' if n != 1 else ''}"
+            if t == "livePoint":
+                tn.live_point(T, ids, b.get("match"), b.get("side"), b.get("delta", 1))
+                return
+            if t == "liveEndSet":
+                return "Match finished: result saved" if tn.live_end_set(T, ids, b.get("match")) else "Set saved"
+            if t == "liveUndoSet":
+                tn.live_undo_set(T, b.get("match"))
+                return
+            if t == "liveStop":
+                T["live"].pop(b.get("match"), None)
+                return "Live scoring stopped"
             if t == "postponeDay":
                 n, to = tn.postpone_day(T, b.get("date"), b.get("to"), b.get("gap"))
                 return f"Moved {n} match{'es' if n != 1 else ''} to {to}"
@@ -638,7 +650,11 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
           "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
-          "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day"}
+          "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "liveEndSet": "set score"}
+
+
+# live point-by-point scoring: kept in memory only (no undo step, no database write per point). The finished match is saved with its result.
+QUIET = {"livePoint", "liveUndoSet", "liveStop"}
 
 
 def snap():
@@ -666,7 +682,7 @@ def do(b: dict):
             restore(s)
             msg = ("Undid: " if t == "undoLast" else "Redid: ") + label
         else:
-            before = snap() if a["role"] == "admin" else None
+            before = snap() if a["role"] == "admin" and t not in QUIET else None
             try:
                 msg = act(a["role"], a.get("id"), b)
             except HTTPException:
@@ -677,7 +693,8 @@ def do(b: dict):
                 HIST.append((LABELS.get(t, t), before))
                 del HIST[:-50]
                 REDO.clear()
-        save()
+        if t not in QUIET:
+            save()
         push()
     return {"msg": msg} if msg else {}
 

@@ -76,6 +76,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
 - **Qualifier graph:** the top 4 qualify, IPL style: Qualifier 1 (1st v 2nd), Eliminator (3rd v 4th), Qualifier 2 (loser of Qualifier 1 v winner of the Eliminator), Final. Knockout sets are to 25: Qualifier 1, Qualifier 2 and the Final are best of 5, the Eliminator best of 3. The graph names the champion.
   - **Follows the points table live:** while the league is running, the slots show the current top teams (marked "current table") and change after every league match. They lock in when the last league match is entered, and knockout results can only be entered from then on.
   - **Playoff format is the admin's choice** (Tournament → Format): IPL style (top 4), two semi-finals and a Final (top 4), or a straight Final (top 2). With fewer than 4 teams it is always a straight Final. Changing the format clears playoff results already entered. Set lengths and scoring are editable too.
+- **Live set scoring:** on any match card (Fixtures & results, including dated knockouts) the admin presses **Start live scoring**, then **+1** for each point and **End set** when a set is over. Everyone sees a pulsing **LIVE** tag, the points of the set in play, the finished sets and the sets won so far, updating at once. When a team has won enough sets the result is saved by itself with every set score kept on the card. **Reopen set** takes back a set closed by mistake and **Stop** discards the live scoring. Typing a result by hand still works and replaces live scoring. Point-by-point scores are kept in memory only (they are not written to the database or the undo list); the finished result is.
 - **Player of the match:** the admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match; it saves as soon as it is chosen. It shows for everyone on the match card, in the schedule and on the qualifier graph.
 - **Player of the match leaderboard:** a **⭐ Player of the match** view in the Tournament tab ranks players by awards (🥇🥈🥉, ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
 - **Format:** the rules above written out from the current settings.
@@ -188,6 +189,7 @@ python test_undo.py        # undo / redo, clear log
 python test_bids.py        # bid history
 python test_teams.py       # add / remove teams
 python test_formats.py     # playoff formats and the live table
+python test_live.py        # live set scoring
 python test_postpone.py    # push unplayed matches to the next day
 python test_events.py      # separate events: data, logins, undo, live updates, saving
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks

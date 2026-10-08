@@ -27,13 +27,15 @@ def active(T, n=None):
 
 
 def new():
-    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": [], "potm": {}}
+    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": [], "potm": {}, "live": {}, "sets": {}}
 
 
 def upgrade(T):
     """Fill in anything a state saved by an older version is missing."""
     T.setdefault("schedule", {})
     T.setdefault("potm", {})
+    T.setdefault("live", {})  # match key -> {"sets": [[a, b], ...] finished sets (points), "cur": [a, b] set in progress}
+    T.setdefault("sets", {})  # match key -> the set scores of a finished live-scored match
     T.setdefault("order", [m["id"] for m in T.get("matches", [])])
     saved = T.get("settings", {})
     T["settings"] = {**DEFAULTS, **saved, "koSets": {**DEFAULTS["koSets"], **saved.get("koSets", {})}}
@@ -142,6 +144,8 @@ def set_result(T, ids, key, sa, sb):
     if key in DEPENDS and key not in active(T, len(ids)):
         raise ValueError("That match is not part of the chosen format")
     sa, sb = _score(T, sa, sb, T["settings"]["koSets"][key] if key in DEPENDS else None)
+    T["live"].pop(key, None)  # a typed result replaces any live scoring and old set scores
+    T["sets"].pop(key, None)
     if key in DEPENDS:
         node = next(n for n in playoffs(T, ids) if n["key"] == key)
         if not (node["a"] and node["b"]):
@@ -162,6 +166,7 @@ def set_result(T, ids, key, sa, sb):
 
 
 def clear_result(T, ids, key):
+    T["sets"].pop(key, None)
     if key in DEPENDS:
         T["playoffs"].pop(key, None)
         for d in DEPENDS[key]:
@@ -360,6 +365,66 @@ def postpone_day(T, date, to=None, gap=None):
     return len(moved), to
 
 
+def _live_target(T, ids, key):
+    """Sets needed to win this match; refuses a match that is not ready or already has a result."""
+    if key in DEPENDS:
+        node = next((n for n in playoffs(T, ids) if n["key"] == key), None)
+        if not node or not (node["a"] and node["b"]) or node["provisional"]:
+            raise ValueError("The teams for this match are not decided yet")
+        done, n = node["sa"] is not None, T["settings"]["koSets"][key]
+    else:
+        m = next((x for x in T["matches"] if x["id"] == key), None)
+        if not m:
+            raise ValueError("No such match")
+        done, n = m["sa"] is not None, T["settings"]["setsToWin"]
+    if done:
+        raise ValueError("This match already has a result. Clear it first to score it live")
+    return n
+
+
+def live_point(T, ids, key, side, delta=1):
+    """+1 / -1 point for side 'a' or 'b' in the set being played; the first call puts the match live (delta 0 just starts it)."""
+    _live_target(T, ids, key)
+    try:
+        delta = int(delta)
+    except (TypeError, ValueError):
+        raise ValueError("Bad point")
+    if side not in ("a", "b") or delta not in (-1, 0, 1):
+        raise ValueError("Bad point")
+    cur = T["live"].setdefault(key, {"sets": [], "cur": [0, 0]})["cur"]
+    i = 0 if side == "a" else 1
+    cur[i] = max(0, cur[i] + delta)
+
+
+def live_end_set(T, ids, key):
+    """Close the current set (higher score wins it). When a team has won enough sets the result is saved by itself. True if the match ended."""
+    n = _live_target(T, ids, key)
+    L = T["live"].get(key)
+    if not L:
+        raise ValueError("Start live scoring first")
+    a, b = L["cur"]
+    if a == b:
+        raise ValueError("A set cannot end level")
+    L["sets"].append([a, b])
+    L["cur"] = [0, 0]
+    wa = sum(x > y for x, y in L["sets"])
+    wb = len(L["sets"]) - wa
+    if max(wa, wb) < n:
+        return False
+    sets = L["sets"]
+    set_result(T, ids, key, wa, wb)  # also drops the live entry
+    T["sets"][key] = sets
+    return True
+
+
+def live_undo_set(T, key):
+    """Take the last finished set back into the set in progress (a set closed by mistake)."""
+    L = T["live"].get(key)
+    if not L or not L["sets"]:
+        raise ValueError("No finished set to take back")
+    L["cur"] = L["sets"].pop()
+
+
 def set_potm(T, key, name):
     """Player of the match: free text written by the admin (blank clears it). key is a league match id or a playoff key."""
     if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):
@@ -403,4 +468,4 @@ def view(T, ids):
     final = po[-1]
     f = fmt(T, len(ids))
     return {"settings": T["settings"], "format": f, "qualify": FORMATS[f][1], "keys": FORMATS[f][0], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
-            "schedule": T.get("schedule", {}), "potm": T.get("potm", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
+            "schedule": T.get("schedule", {}), "live": T.get("live", {}), "sets": T.get("sets", {}), "potm": T.get("potm", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}
