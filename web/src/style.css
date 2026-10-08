@@ -40,8 +40,8 @@ h3 { margin:26px 0 10px; letter-spacing:.5px }
 .price { font-size:clamp(54px,9vw,96px); font-weight:900; line-height:1; color:var(--acc); text-shadow:0 0 30px rgba(255,183,3,.5); animation:bump .45s }
 .leader { display:inline-flex; align-items:center; gap:8px; margin:10px 0 16px; padding:8px 18px; border-radius:99px; background:var(--c,#333); font-weight:800; font-size:18px }
 .big { font-size:20px; padding:14px 30px }
-.bidgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:8px; margin:6px 0 14px }
-.bidgrid button { border-left:5px solid var(--c); text-align:left }
+.bidgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:6px; margin:6px 0 14px }
+.bidgrid button { border-left:5px solid var(--c); text-align:left; display:flex; align-items:center; gap:6px; padding:7px 9px; font-size:13px; min-width:0 } .bidgrid button b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .bar { height:8px; border-radius:9px; background:#0a1022; overflow:hidden; margin:8px 0 } .bar i { display:block; height:100%; background:var(--c); transition:width .5s }
 .pcard { display:flex; gap:12px; align-items:center }
 .pcard .nm { font-weight:700 } .pcard .sub { color:var(--mut); font-size:13px }

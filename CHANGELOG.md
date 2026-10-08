@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Compact bid buttons:** the team buttons on the Auction stage show just the logo and name (purse left is in the tooltip and in the team boxes below).
 - **Jump bid:** a team can go straight to a chosen amount, validated against the same bid steps; one entry in the bid history.
 - **Events:** the first screen now lists events (SVL 26, SVL 27 ...). The admin can create a new, empty event; each has its own players, bids, teams, tournament and undo history. Existing data stays in the first event.
 - **Playoff slots follow the points table live:** while the league is running, the qualifier graph and knockout cards show the current top teams (marked "current table") and update after every league match; they lock in when the league ends.

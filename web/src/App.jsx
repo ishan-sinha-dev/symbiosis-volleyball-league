@@ -350,8 +350,8 @@ function Auction({ s, act, admin, me, col }) {
               <>
                 <div className="bidgrid">
                   {s.teams.map(t => (
-                    <button key={t.id} style={{ '--c': col(t.id) }} disabled={cur.team === t.id || cur.next > t.purse} onClick={() => act({ type: 'bid', team: t.id })}>
-                      <TeamMark t={t} size={26} /> <b>{t.name}</b><br /><small className="mut">{inr(t.purse)} left</small></button>
+                    <button key={t.id} style={{ '--c': col(t.id) }} disabled={cur.team === t.id || cur.next > t.purse} title={inr(t.purse) + ' left'} onClick={() => act({ type: 'bid', team: t.id })}>
+                      <TeamMark t={t} size={20} /> <b>{t.name}</b></button>
                   ))}
                 </div>
                 <JumpBid s={s} cur={cur} act={act} />
