@@ -463,7 +463,7 @@ def act(role, me, b):
             s["closeAt"] = int(b["closeAt"]) if b["closeAt"] else None
         if b.get("admin"):
             S["admin"] = b["admin"]
-    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "liveStop", "setScores"):
+    elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "livePause", "liveStop", "setScores"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:
             if t == "genFixtures":
@@ -494,6 +494,9 @@ def act(role, me, b):
             if t == "setScores":
                 tn.set_scores(T, ids, b.get("match"), b.get("sets"))
                 return "Result saved with the set scores"
+            if t == "livePause":
+                tn.live_pause(T, b.get("match"), bool(b.get("on", True)))
+                return
             if t == "liveEndSet":
                 return "Match finished: result saved" if tn.live_end_set(T, ids, b.get("match")) else "Set saved"
             if t == "liveUndoSet":
@@ -673,7 +676,7 @@ LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "uns
 
 
 # live point-by-point scoring: kept in memory only (no undo step, no database write per point). The finished match is saved with its result.
-QUIET = {"livePoint", "liveSetPoints", "liveUndoSet", "liveStop"}
+QUIET = {"livePoint", "liveSetPoints", "liveUndoSet", "livePause", "liveStop"}
 
 
 def snap():

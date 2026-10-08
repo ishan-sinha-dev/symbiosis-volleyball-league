@@ -218,3 +218,4 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 .setentry { margin-top:10px; border:1px dashed var(--line); border-radius:12px; padding:8px 10px }
 .setentry summary { cursor:pointer; color:var(--acc); font-size:13px }
 .setentry[open] summary { margin-bottom:6px }
+.livebadge.paused { color:var(--acc); animation:none }

@@ -67,4 +67,14 @@ for bad in ([[15, 12]], [[15, 12], [15, 10], [15, 3]], [[15, 15], [15, 1]], [[15
     ok(f"bad set scores refused: {bad}", A(type="setScores", match=m5, sets=bad).status_code == 400)
 ok("a captain cannot enter scores", A(cap, type="setScores", match=m5, sets=[[15, 1], [15, 1]]).status_code == 400)
 ok("knockouts follow their own length", A(type="setScores", match="q1", sets=[[25, 1], [25, 1], [25, 1]]).status_code == 400)  # teams not decided yet
+mp = T()["matches"][5]["id"]
+A(type="livePoint", match=mp, side="a", delta=0); A(type="livePoint", match=mp, side="a")
+ok("pause a live match", A(type="livePause", match=mp).status_code == 200 and view()["live"][mp]["paused"] is True)
+before = list(view()["live"][mp]["cur"])
+ok("points, typed points, end set and reopen refused while paused", all(A(type=t, match=mp, **k).status_code == 400 for t, k in [("livePoint", {"side": "a"}), ("liveSetPoints", {"a": 5, "b": 5}), ("liveEndSet", {}), ("liveUndoSet", {})]) and view()["live"][mp]["cur"] == before)
+ok("resume and keep scoring", A(type="livePause", match=mp, on=False).status_code == 200 and A(type="livePoint", match=mp, side="b").status_code == 200 and view()["live"][mp]["cur"] == [1, 1])
+ok("pausing needs a live match", A(type="livePause", match=T()["matches"][6]["id"]).status_code == 400)
+ok("a captain cannot pause", A(cap, type="livePause", match=mp).status_code == 400)
+A(type="livePause", match=mp)
+ok("a paused match can be stopped", A(type="liveStop", match=mp).status_code == 200 and mp not in view()["live"])
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")

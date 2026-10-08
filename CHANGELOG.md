@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Pause:** a live-scored match can be paused and resumed; everyone sees PAUSED and scoring is frozen meanwhile.
 - **Direct score entry:** type the points of the set in play during live scoring, and enter every set's points for a match that has ended (or needs correcting); the result and set scores are saved together.
 - **No court field:** the schedule is just date and time (one court).
 - **Auction closing date:** the admin sets when the auction ends; afterwards the Auction page says it is closed and points to the Tournament page, and auction actions are refused.

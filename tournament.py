@@ -379,7 +379,17 @@ def _live_target(T, ids, key):
         done, n = m["sa"] is not None, T["settings"]["setsToWin"]
     if done:
         raise ValueError("This match already has a result. Clear it first to score it live")
+    if T["live"].get(key, {}).get("paused"):
+        raise ValueError("The match is paused. Resume it first")
     return n
+
+
+def live_pause(T, key, on=True):
+    """Pause (break, rain, injury) or resume a match that is being scored live. Points and sets are frozen while paused."""
+    L = T["live"].get(key)
+    if not L:
+        raise ValueError("Start live scoring first")
+    L["paused"] = bool(on)
 
 
 def live_point(T, ids, key, side, delta=1):
@@ -453,6 +463,8 @@ def set_scores(T, ids, key, sets):
 def live_undo_set(T, key):
     """Take the last finished set back into the set in progress (a set closed by mistake)."""
     L = T["live"].get(key)
+    if L and L.get("paused"):
+        raise ValueError("The match is paused. Resume it first")
     if not L or not L["sets"]:
         raise ValueError("No finished set to take back")
     L["cur"] = L["sets"].pop()

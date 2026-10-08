@@ -808,11 +808,11 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, m
   const [other, setOther] = useState('')
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <LiveBadge live={live} />}</div>
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
       <SetScores live={live} sets={sets} />
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? 'In play' : 'Upcoming'}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
       {admin && !live && <SetScoreEntry k={m.id} a={tm(m.a).name} b={tm(m.b).name} sets={sets} maxSets={maxSets} act={act} />}
@@ -835,11 +835,11 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, m
 function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`} · {bestOf(n.setsToWin)}{live && <span className="livebadge">● LIVE</span>}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`} · {bestOf(n.setsToWin)}{live && <LiveBadge live={live} />}</div>
       <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? (live ? setWins(live)[0] : '-')}</b></div>
       <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? (live ? setWins(live)[1] : '-')}</b></div>
       <SetScores live={live} sets={sets} />
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? 'In play' : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && n.a && n.b && !n.provisional && !n.winner && <LiveControls k={n.key} a={tm(n.a).name} b={tm(n.b).name} live={live} act={act} />}
       {admin && n.a && n.b && !n.provisional && !live && <SetScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sets={sets} maxSets={2 * n.setsToWin - 1} act={act} />}
@@ -886,21 +886,26 @@ function SetScoreEntry({ k, a, b, sets, maxSets, act }) {
   )
 }
 
+function LiveBadge({ live }) {
+  return live.paused ? <span className="livebadge paused">⏸ PAUSED</span> : <span className="livebadge">● LIVE</span>
+}
+
 function LiveControls({ k, a, b, live, act }) {
   if (!live) return <div className="row" style={{ marginTop: 8 }}><button onClick={() => act({ type: 'livePoint', match: k, side: 'a', delta: 0 })}>▶ Start live scoring</button></div>
   const pt = (side, delta) => act({ type: 'livePoint', match: k, side, delta })
   const Side = ({ side, name }) => (
     <div className="livecol"><span className="livename">{name}</span>
-      <div className="row"><button onClick={() => pt(side, -1)} aria-label={'Take a point off ' + name}>−</button><input key={live.cur[side === 'a' ? 0 : 1]} className="lptsin" type="number" min="0" max="99" defaultValue={live.cur[side === 'a' ? 0 : 1]} aria-label={'Points for ' + name}
+      <div className="row"><button disabled={live.paused} onClick={() => pt(side, -1)} aria-label={'Take a point off ' + name}>−</button><input key={live.cur[side === 'a' ? 0 : 1]} disabled={live.paused} className="lptsin" type="number" min="0" max="99" defaultValue={live.cur[side === 'a' ? 0 : 1]} aria-label={'Points for ' + name}
           onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
-          onBlur={e => { const v = e.target.value; if (v !== '' && +v !== live.cur[side === 'a' ? 0 : 1]) act({ type: 'liveSetPoints', match: k, a: side === 'a' ? +v : live.cur[0], b: side === 'b' ? +v : live.cur[1] }) }} /><button className="pri" onClick={() => pt(side, 1)} aria-label={'Point to ' + name}>+1</button></div></div>
+          onBlur={e => { const v = e.target.value; if (v !== '' && +v !== live.cur[side === 'a' ? 0 : 1]) act({ type: 'liveSetPoints', match: k, a: side === 'a' ? +v : live.cur[0], b: side === 'b' ? +v : live.cur[1] }) }} /><button className="pri" disabled={live.paused} onClick={() => pt(side, 1)} aria-label={'Point to ' + name}>+1</button></div></div>
   )
   return (
     <div className="livectl">
       <div className="livegrid"><Side side="a" name={a} /><Side side="b" name={b} /></div>
       <div className="row" style={{ marginTop: 8 }}>
-        <button className="ok" disabled={live.cur[0] === live.cur[1]} onClick={() => act({ type: 'liveEndSet', match: k })}>End set {live.sets.length + 1}</button>
-        <button disabled={!live.sets.length} onClick={() => act({ type: 'liveUndoSet', match: k })}>↶ Reopen set</button>
+        <button className="ok" disabled={live.paused || live.cur[0] === live.cur[1]} onClick={() => act({ type: 'liveEndSet', match: k })}>End set {live.sets.length + 1}</button>
+        <button disabled={live.paused || !live.sets.length} onClick={() => act({ type: 'liveUndoSet', match: k })}>↶ Reopen set</button>
+        <button onClick={() => act({ type: 'livePause', match: k, on: !live.paused })}>{live.paused ? '▶ Resume' : '⏸ Pause'}</button>
         <button className="bad" onClick={() => act({ type: 'liveStop', match: k })}>Stop</button>
       </div>
     </div>
