@@ -197,7 +197,7 @@ export default function App() {
   const act = async b => { let shown = false; const t = setTimeout(() => { shown = true; setBusy(n => n + 1) }, 400); try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } finally { clearTimeout(t); if (shown) setBusy(n => n - 1) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
-  const P = { s, act, admin, me, col, token: auth.token }
+  const P = { s, act, admin, me, col, token: auth.token, goTournament: () => { setTab('tournament'); window.scrollTo(0, 0) } }
   const goAuction = () => { setTab('auction'); window.scrollTo(0, 0) }
   const tabs = ['auction', 'players', 'teams', 'tournament', ...(admin ? ['admin'] : [])]
   const sold = flash && /^SOLD/.test(flash) && flash.match(/^SOLD: (.+) to (.+) for (.+)$/)
@@ -315,7 +315,10 @@ function BidHistory({ id, token, s, col, onClose }) {
   )
 }
 
-function Auction({ s, act, admin, me, col }) {
+function Auction({ s, act, admin, me, col, goTournament }) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t) }, [])
+  const closeAt = s.settings.closeAt, closed = !!closeAt && now >= closeAt * 1000
   const cur = s.current, p = cur && s.players.find(x => x.id === cur.player)
   const lead = cur && s.teams.find(t => t.id === cur.team)
   const n = st => s.players.filter(x => x.status === st).length
@@ -328,8 +331,17 @@ function Auction({ s, act, admin, me, col }) {
         <div className="stat"><b style={{ color: 'var(--ok)' }}>{n('sold')}</b><span>Sold</span></div>
         <div className="stat"><b style={{ color: 'var(--bad)' }}>{n('unsold')}</b><span>Unsold</span></div>
       </div>
+      {closeAt && !closed && <div className="card mut" style={{ marginBottom: 12 }}>⏰ The auction closes on <b>{new Date(closeAt * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>.</div>}
       <div className="stage">
-        {!cur ? (
+        {closed ? (
+          <>
+            <Logo size={110} />
+            <h2>🔒 The auction is closed</h2>
+            <p className="mut" style={{ maxWidth: 420, margin: '0 auto 16px' }}>Go to the Tournament page to view the fixtures and results.</p>
+            <button className="pri big" onClick={goTournament}>Go to Tournament ›</button>
+            {admin && <p className="hint" style={{ marginTop: 14 }}>Admin: change or clear the closing date under Admin → Bid rules to reopen it.</p>}
+          </>
+        ) : !cur ? (
           <>
             <Logo size={130} />
             <h2>Waiting for the next player…</h2>
@@ -368,7 +380,7 @@ function Auction({ s, act, admin, me, col }) {
         )}
       </div>
       <HighestBids s={s} col={col} />
-      <UnsoldList s={s} act={act} admin={admin} />
+      <UnsoldList s={s} act={act} admin={admin && !closed} />
       <h3>💰 Team purses</h3>
       <div className="grid">
         {s.teams.map(t => (
@@ -958,7 +970,8 @@ function Bracket({ T, Name, admin, act, tm, s }) {
 
 function Admin({ s, act }) {
   const [csv, setCsv] = useState(''), [name, setName] = useState(''), [link, setLink] = useState(() => { try { return localStorage.svlSheet || '' } catch { return '' } })
-  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState('')
+  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState(''),
+    [closeAt, setCloseAt] = useState(() => { const c = s.settings.closeAt; if (!c) return ''; const d = new Date(c * 1000 - new Date(c * 1000).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16) })
   const num = v => (v === '' ? null : +v)
   const upload = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return
@@ -999,6 +1012,12 @@ function Admin({ s, act }) {
           </div>
         ))}
         <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
+        <div className="sect" style={{ marginTop: 16 }}>Auction closing date</div>
+        <p className="hint">After this date and time the auction is closed for everyone and the Auction page sends visitors to the Tournament page. Leave it empty for no closing date.</p>
+        <div className="row">
+          <input type="datetime-local" value={closeAt} onChange={e => setCloseAt(e.target.value)} />
+          <button className="pri" onClick={() => act({ type: 'settings', closeAt: closeAt ? Math.floor(new Date(closeAt).getTime() / 1000) : '' })}>{closeAt ? 'Save closing date' : 'Save (no closing date)'}</button>
+        </div>
       </div>
       <h3>👥 Teams, purses &amp; logins</h3>
       <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>

@@ -282,10 +282,21 @@ def fail(m):
     raise HTTPException(400, m)
 
 
+# once the admin's closing date has passed, nothing in the auction itself can change (the admin can move the date to reopen it)
+AUCTION = {"bid", "start", "sold", "unsold", "undo", "assign", "release", "repool"}
+
+
+def auction_closed():
+    c = S["settings"].get("closeAt")
+    return bool(c) and time.time() >= c
+
+
 def act(role, me, b):
     cur, admin, t = S["current"], role == "admin", b.get("type")
     if not admin:
         fail("View only: the admin records all bids")
+    if t in AUCTION and auction_closed():
+        fail("The auction is closed. Change the closing date under Admin to reopen it")
     if t == "bid":
         if not cur:
             fail("No player on the block")
@@ -448,6 +459,8 @@ def act(role, me, b):
             s["maxSquad"] = int(b["maxSquad"])
         if b.get("tiers"):
             s["tiers"] = b["tiers"]
+        if "closeAt" in b:  # seconds since 1970 (the browser turns the admin's local date and time into this); empty = no closing date
+            s["closeAt"] = int(b["closeAt"]) if b["closeAt"] else None
         if b.get("admin"):
             S["admin"] = b["admin"]
     elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "setPotm", "livePoint", "liveEndSet", "liveUndoSet", "liveStop"):

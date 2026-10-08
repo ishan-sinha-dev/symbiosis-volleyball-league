@@ -56,6 +56,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Unsold list:** the admin can assign any unsold player to a team later, or return them all to the pool.
 - **Highest bid, male and female:** two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
 - **Bid history:** the stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list with the winning bid marked, for everyone. Up to 100 bids per player are kept; undo removes a bid from the list; reset or removing the player clears it.
+- **Closing date:** the admin sets a date and time under Admin → Bid rules (empty = no closing date). Everyone sees "The auction closes on ..." until then. After it, the Auction page shows "The auction is closed" with a **Go to Tournament** button to view fixtures and results, and the server refuses bidding, drawing, selling, assigning and releasing (the purses, squads, highest bids and log stay visible). The admin can still manage players, teams and the tournament, and moving the date forward or clearing it reopens the auction. The time is the admin's own local time.
 - **Celebration:** a full-screen SOLD / UNSOLD overlay with confetti on every connected device.
 - **Team boxes:** each team's captain, purse left, amount spent and every player bought with the price paid.
 - **Live log:** a running list of what happened (admin can clear it).
@@ -189,6 +190,7 @@ python test_undo.py        # undo / redo, clear log
 python test_bids.py        # bid history
 python test_teams.py       # add / remove teams
 python test_formats.py     # playoff formats and the live table
+python test_close.py       # auction closing date
 python test_live.py        # live set scoring
 python test_postpone.py    # push unplayed matches to the next day
 python test_events.py      # separate events: data, logins, undo, live updates, saving
