@@ -26,6 +26,7 @@ Visitor's browser ──► Netlify  (the web page: always on, opens instantly)
 
 The first screen lists the **events** (for example SVL 26 and SVL 27). Each event is a complete, separate league: its own players, bids, purses, teams, fixtures, results, schedule, Player of the Match and undo history. Pick one to continue to its login.
 
+- **The newest event glows** with an "ONGOING" tag on the first screen so everybody knows where to click; it calms down when the mouse is over it. Older events are plain.
 - **New event (admin):** on the first screen, enter a name (for example `SVL 27`) and the admin password. The new event starts empty: no players, bids, results or schedule, full purses. You can keep the same teams, captains and logos or start with no teams and add them under Admin → Teams.
 - Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
 - Spectator link: `https://<your-site>/#watch` for the first event, `https://<your-site>/#watch/svl27` for another (the id is the event name in lower case without spaces).

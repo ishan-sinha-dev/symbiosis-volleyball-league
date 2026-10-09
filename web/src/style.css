@@ -220,3 +220,10 @@ button.undo { border-color:var(--acc); padding:7px 12px }
 .setentry[open] summary { margin-bottom:6px }
 .livebadge.paused { color:var(--acc); animation:none }
 .lockbar { margin-top:8px; justify-content:space-between; padding:8px 10px; border:1px dashed var(--line); border-radius:12px }
+/* the newest event glows so everybody knows where to click; hover calms it down */
+.evlist button.ongoing { border-color:var(--acc); background:linear-gradient(160deg, rgba(255,183,3,.22), rgba(255,107,53,.14)); box-shadow:0 0 18px rgba(255,183,3,.55), 0 0 42px rgba(255,107,53,.35); animation:evglow 1.8s ease-in-out infinite }
+.evlist button.ongoing:hover { animation:none; box-shadow:none; border-color:var(--line); background:var(--card2) }
+.evlist button.ongoing:hover .ongoingtag { opacity:.5 }
+.ongoingtag { font-size:11px; font-weight:800; letter-spacing:2px; color:var(--acc) }
+@keyframes evglow { 50% { box-shadow:0 0 30px rgba(255,183,3,.95), 0 0 70px rgba(255,107,53,.6) } }
+@media (prefers-reduced-motion: reduce) { .evlist button.ongoing { animation:none } }

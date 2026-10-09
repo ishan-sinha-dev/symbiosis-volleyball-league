@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Glowing ongoing event:** the newest event is a bright glowing box on the first screen; hover makes it normal.
 - **Locked results:** a saved match is read-only until the admin unlocks it, and locks again after a change.
 - **Pause:** a live-scored match can be paused and resumed; everyone sees PAUSED and scoring is frozen meanwhile.
 - **Direct score entry:** type the points of the set in play during live scoring, and enter every set's points for a match that has ended (or needs correcting); the result and set scores are saved together.
