@@ -9,15 +9,16 @@ The admin runs the auction and the tournament from one screen. The team captains
 ## How it is hosted
 
 ```
-Visitor's browser ──► Netlify  (the web page: always on, opens instantly)
+Visitor's browser ──► Page host (the web page: always on, opens instantly)
+                         Netlify, Cloudflare Pages or Vercel, all free
         │
         └──────────► Render    (the server: auction + tournament logic, live feed)
                          │
                          └───► Supabase  (the saved data)
 ```
 
-- **Netlify** only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen.
-- **Render** runs the server. It can also serve the page itself, so Netlify is optional.
+- **The page host** only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen. Any free static host works; the steps for Cloudflare Pages, Vercel and Netlify are under [Deploy](#3-the-web-page-optional-but-recommended).
+- **Render** runs the server. It can also serve the page itself, so a separate page host is optional.
 - **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
 
 ---
@@ -53,6 +54,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Purses:** every team starts with ₹20 Lakh. A bid can never exceed a team's remaining purse. Optional maximum squad size.
 - **Tiered bid steps:** starting price ₹20,000; +₹20,000 below ₹1 Lakh, +₹35,000 from ₹1 Lakh to ₹3 Lakh, +₹50,000 from ₹3 Lakh. Base price, steps and limits are editable.
 - **Jump bid:** under the team buttons, pick a team and type an amount to take the bid straight there. The amount must be one the normal bid steps would reach (for example from ₹1 Lakh: 1.35, 1.70, 2.05 ... Lakh); otherwise the nearest valid step is shown. It counts as one bid in the history.
+- **Compact team buttons:** the bid buttons on the stage show just the team logo and name (the purse left is in the tooltip and in the team boxes below).
 - **Selling:** tap a team to bid, then **SOLD** or **UNSOLD**. Or **Sell directly** to give a player to a team for any agreed amount. Undo the last bid, or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
 - **Unsold list:** the admin can assign any unsold player to a team later, or return them all to the pool.
 - **Highest bid, male and female:** two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
@@ -156,23 +158,25 @@ New → Blueprint from this GitHub repo (it reads `render.yaml`), then set these
 | `SUPABASE_URL` | project address, e.g. `https://abcdxyz.supabase.co` | always |
 | `SUPABASE_SERVICE_KEY` | the service_role secret key | always |
 | `ADMIN_PASSWORD` | your admin password | always |
-| `CORS_ORIGINS` | your Netlify address, e.g. `https://symbiosis-volleyball-league.netlify.app` | only with Netlify |
+| `CORS_ORIGINS` | the address of your page host, e.g. `https://symbiosis-volleyball-league.netlify.app` | only with a separate page host |
 
-For `CORS_ORIGINS`, capitals, quotes, spaces and a trailing slash are ignored, a missing `https://` is added, several addresses can be separated by commas, and `*` allows any page.
+For `CORS_ORIGINS`, capitals, quotes, spaces and a trailing slash are ignored, a missing `https://` is added, several addresses can be separated by commas (list every page host you use), and `*` allows any page.
 
 The built frontend (`web/dist`) is committed, so Render needs no Node build. After changing the frontend, run `npm run build` in `web` and commit `web/dist`.
 
 Render's free service sleeps after about 15 minutes with no visitors, and the first request after that can take about a minute. To keep it awake during an event, a free uptime monitor can open `https://<render-site>/api/health` every 5 minutes.
 
-### 3. Netlify (the web page, optional but recommended)
+### 3. The web page (optional but recommended)
 
-Without Netlify, a visitor to a sleeping Render server first sees Render's own loading screen. With it, the page opens instantly and shows the volleyball while the server wakes.
+Without a separate page host, a visitor to a sleeping Render server first sees Render's own loading screen. With one, the page opens instantly and shows the volleyball while the server wakes. All three options below are free, build the same `web` folder, and need the same environment variable, `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash). It is built into the page, so after changing it, redeploy.
 
-1. **Netlify:** New site from Git, pick this repo (`netlify.toml` sets the build). Under Site configuration → Environment variables add `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash; leave "Contains secret values" unticked), then deploy.
-2. **Render:** set `CORS_ORIGINS` to the Netlify address (table above) and save.
-3. Share the Netlify address. The spectator link is `https://<netlify-site>/#watch`.
+| Host | Settings |
+|---|---|
+| **Cloudflare Pages** (no usage credits to run out) | Workers & Pages → Create → Pages → Connect to Git. Build command `cd web && npm install && npm run build`, output directory `web/dist`, variable `VITE_API`. |
+| **Vercel** (Hobby plan, personal use) | Add New → Project, Framework **Vite**, Root Directory `web` (build `npm run build`, output `dist`), variable `VITE_API`. |
+| **Netlify** | New site from Git; `netlify.toml` sets the build. Add `VITE_API` under Site configuration → Environment variables (leave "Contains secret values" unticked). Note: when a team runs out of Netlify credits, production deploys pause and the live page stays on its last build. |
 
-`VITE_API` is built into the page, so after changing it use **Deploys → Trigger deploy**. Without `VITE_API` the page talks to the server it was loaded from.
+Then in Render set `CORS_ORIGINS` to the page host's address (several addresses separated by commas) and save. Share the page host's address; the spectator link is `https://<page-host>/#watch`. Without `VITE_API` the page talks to the server it was loaded from, so opening the Render address itself always shows the newest version.
 
 ### If something looks wrong
 
@@ -195,11 +199,11 @@ python test_bids.py        # bid history
 python test_teams.py       # add / remove teams
 python test_formats.py     # playoff formats and the live table
 python test_close.py       # auction closing date
-python test_live.py        # live set scoring
+python test_live.py        # live scoring, pause, typed set scores
 python test_postpone.py    # push unplayed matches to the next day
 python test_events.py      # separate events: data, logins, undo, live updates, saving
 python test_storage.py     # Supabase storage with a fake backend, startup safety checks
-python test_cors.py        # lets a page hosted on Netlify call the server
+python test_cors.py        # lets a page hosted elsewhere (Netlify, Cloudflare, Vercel) call the server
 ```
 
 ## Project layout
@@ -209,7 +213,7 @@ main.py            FastAPI app: logins, auction rules, import, live feed, undo, 
 tournament.py      Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
 requirements.txt   Python dependencies
 render.yaml        Render service definition
-netlify.toml       Netlify build for the web page
+netlify.toml       Netlify build for the web page (other hosts use the settings in the table above)
 supabase.sql       One-time database table
 web/src/App.jsx    React UI: login, auction, players, teams, tournament, admin
 web/src/Boot.jsx   Start-up check and the bouncing-volleyball loaders
