@@ -32,4 +32,21 @@ except ValueError: ok("same day refused", True)
 T, ids = setup()
 n, to = tn.postpone_day(T, "2026-10-10", "2026-10-12", 30)
 ok("an empty target day gets them at the same time of day, custom gap", to == "2026-10-12" and T["schedule"][day(T, "2026-10-12")[0]]["when"] == "2026-10-12T17:00" and n == len(day(T, "2026-10-12")))
+# undo an accidental push: the push of day 2 moved its matches onto day 3; move_first brings the same matches back
+T, ids = setup()
+orig = {k: dict(v) for k, v in T["schedule"].items()}
+tn.postpone_day(T, "2026-10-09")
+d2 = [k for k, v in orig.items() if k not in tn.DEPENDS and v["when"].startswith("2026-10-09")]
+n = tn.move_first(T, "2026-10-10", len(d2), "2026-10-09")
+ok("moving the pushed matches back restores day 2 exactly", n == len(d2) and all(T["schedule"][k]["when"] == orig[k]["when"] for k in d2))
+ok("and day 3 starts at its usual time again", all(T["schedule"][k]["when"] == orig[k]["when"] for k in orig if k not in tn.DEPENDS))
+ok("knockouts untouched", all(T["schedule"][k]["when"] == orig[k]["when"] for k in tn.DEPENDS))
+T, ids = setup()
+tn.set_result(T, ids, day(T, "2026-10-08")[0], 2, 0)
+n = tn.move_first(T, "2026-10-08", 3, "2026-10-12")
+ok("played matches can be moved too, onto an empty day at the same time of day", n == 3 and day(T, "2026-10-12")[0] == day(T, "2026-10-12")[0] and T["schedule"][day(T, "2026-10-12")[0]]["when"] == "2026-10-12T17:00")
+ok("the rest of the source day moved up", T["schedule"][day(T, "2026-10-08")[0]]["when"] == "2026-10-08T17:00" and len(day(T, "2026-10-08")) == 7)
+for args in [("2026-10-08", 0, "2026-10-09"), ("2026-10-08", 99, "2026-10-09"), ("2026-10-08", 2, "2026-10-08"), ("2026-10-08", 2, "2026-10-11"), ("nope", 2, "2026-10-09"), ("2026-10-08", "x", "2026-10-09")]:
+    try: tn.move_first(T, *args); ok(f"bad move refused: {args}", False)
+    except ValueError: ok(f"bad move refused: {args}", True)
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")

@@ -470,6 +470,47 @@ def live_undo_set(T, key):
     L["cur"] = L["sets"].pop()
 
 
+def move_first(T, date, count, to, gap=None):
+    """Move the first `count` league matches of `date` (played or not) to the day `to`, keeping their order and spacing. They go in front of
+    any matches that day already has (which slide later). The matches left on `date` move up so that day starts at its usual time again.
+    This also undoes a push to the next day. Knockouts never move."""
+    D = lambda d: datetime.datetime.strptime(d, "%Y-%m-%d")
+    try:
+        D(date)
+        D(to)
+        count = int(count)
+    except (TypeError, ValueError):
+        raise ValueError("Pick a valid day and a whole number of matches")
+    if to == date:
+        raise ValueError("Pick a different day to move them to")
+    sched = T["schedule"]
+    league = lambda d: sorted((v["when"], k) for k, v in sched.items() if k not in DEPENDS and v.get("when", "").startswith(d))
+    here, there = league(date), league(to)
+    if not 1 <= count <= len(here):
+        raise ValueError(f"That day has {len(here)} scheduled matches. Choose 1 to {len(here)}")
+    if any(k in DEPENDS and v.get("when", "").startswith(to) for k, v in sched.items()):
+        raise ValueError("That day has knockout matches. Pick another day")
+    parse = lambda w: datetime.datetime.strptime(w, FORMAT)
+    if gap in (None, ""):
+        times = [parse(w) for w, _ in here]
+        gap = min((b - a for a, b in zip(times, times[1:])), default=datetime.timedelta(minutes=24)) // datetime.timedelta(minutes=1)
+    try:
+        step = datetime.timedelta(minutes=int(gap))
+    except (TypeError, ValueError):
+        raise ValueError("Minutes per match must be a whole number")
+    moved, rest = here[:count], here[count:]
+    first = parse(moved[0][0])
+    start = parse(there[0][0]) if there else D(to).replace(hour=first.hour, minute=first.minute)
+    for w, k in there:  # the target day's own matches slide later
+        sched[k]["when"] = (parse(w) + step * count).strftime(FORMAT)
+    for w, k in rest:  # the source day starts again at its usual time
+        sched[k]["when"] = (parse(w) - (parse(rest[0][0]) - first)).strftime(FORMAT)
+    offsets = [parse(w) - first for w, _ in moved]
+    for off, (_, k) in zip(offsets, moved):
+        sched[k]["when"] = (start + off).strftime(FORMAT)
+    return count
+
+
 def set_potm(T, key, name):
     """Player of the match: free text written by the admin (blank clears it). key is a league match id or a playoff key."""
     if key not in DEPENDS and not any(m["id"] == key for m in T["matches"]):

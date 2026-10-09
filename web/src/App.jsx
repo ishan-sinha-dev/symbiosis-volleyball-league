@@ -620,8 +620,20 @@ function Tournament({ s, act, admin }) {
 
 // the day did not happen: its unplayed league matches move to the next day (the server keeps played matches and knockouts where they are)
 function PushDay({ d, T, act }) {
-  if (!T.matches.some(m => m.sa == null && (T.schedule[m.id]?.when || '').startsWith(d))) return null
-  return <button style={{ marginLeft: 12, fontSize: 13 }} onClick={async () => { if (await ask(`Push the matches of ${fmtDay(d + 'T00:00')} that were not played to the next day? That day's own matches move later to make room.`)) act({ type: 'postponeDay', date: d }) }}>Push unplayed to next day ›</button>
+  const mine = T.matches.filter(m => (T.schedule[m.id]?.when || '').startsWith(d)), unplayed = mine.filter(m => m.sa == null).length
+  const next = new Date(d + 'T12:00'); next.setDate(next.getDate() + 1)
+  const nextDay = next.toISOString().slice(0, 10)
+  const move = async () => {
+    const n = await ask(`How many matches from the start of ${fmtDay(d + 'T00:00')} should move? (1 to ${mine.length})`, String(mine.length))
+    const to = n && await ask('Move them to which day? (year-month-day, e.g. 2026-10-09)', d)
+    if (n && to) act({ type: 'moveFirst', date: d, count: +n, to })
+  }
+  return (
+    <>
+      {unplayed > 0 && <button style={{ marginLeft: 12, fontSize: 13 }} onClick={async () => { if (await ask(`Push the ${unplayed} unplayed ${unplayed === 1 ? 'match' : 'matches'} of ${fmtDay(d + 'T00:00')} to ${fmtDay(nextDay + 'T00:00')}? That day's own matches move later to make room.`)) act({ type: 'postponeDay', date: d }) }}>Push unplayed to next day ›</button>}
+      {mine.length > 0 && <button style={{ marginLeft: 8, fontSize: 13 }} onClick={move}>Move to another day…</button>}
+    </>
+  )
 }
 
 function ScheduleRow({ it, Name, admin, act, all }) {

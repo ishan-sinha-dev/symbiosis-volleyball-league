@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Move to another day:** move the first N matches of a day to any other day, which also undoes an accidental push to the next day; the push confirmation now names the count and the day.
 - **Glowing ongoing event:** the newest event is a bright glowing box on the first screen; hover makes it normal.
 - **Locked results:** a saved match is read-only until the admin unlocks it, and locks again after a change.
 - **Pause:** a live-scored match can be paused and resumed; everyone sees PAUSED and scoring is frozen meanwhile.

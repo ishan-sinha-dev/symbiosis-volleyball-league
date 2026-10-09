@@ -92,6 +92,7 @@ A **Tournament** tab, visible to everyone and editable only by the admin.
   - **Move matches:** nudge one match, delay or bring forward a match and all later ones, or swap two matches (from Fixtures or Schedule).
   - **Match numbers renumber automatically:** numbers follow the play order and are never stored, so a swap fixes them by itself.
   - **Push unplayed to next day:** each day heading has a button (admin) that moves that day's unplayed league matches to the next day, ahead of that day's own matches, which slide later to make room. Played matches and knockouts never move, and match numbers follow. If the next day is a knockout day it asks for another.
+  - **Move to another day:** a second button on each day heading moves the first N matches of that day (played or not) to any other day, in the same order and spacing, in front of that day's own matches. The day they left starts at its usual time again. It also undoes an accidental push (move the same number of matches back to the original day). The push button now says how many matches move and to which day before asking to confirm.
   - **Pull matches forward:** if a day finishes early, the next unplayed league matches move into the spare time at the end of that day (up to a chosen end time), and the next day starts at its usual time again. Knockouts and played matches never move.
 - If a result change alters who qualifies, the dependent knockout results are cleared so the graph never shows an impossible result.
 
