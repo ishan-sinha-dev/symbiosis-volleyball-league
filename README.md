@@ -9,15 +9,15 @@ The admin runs the auction and the tournament from one screen. The team captains
 ## How it is hosted
 
 ```
-Visitor's browser ──► Page host (the web page: always on, opens instantly)
-                         Netlify, Cloudflare Pages or Vercel, all free
+Visitor's browser ──► Vercel   (the web page: always on, opens instantly)
+                         (Cloudflare Pages or Netlify work the same way)
         │
         └──────────► Render    (the server: auction + tournament logic, live feed)
                          │
                          └───► Supabase  (the saved data)
 ```
 
-- **The page host** only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen. Any free static host works; the steps for Cloudflare Pages, Vercel and Netlify are under [Deploy](#3-the-web-page-optional-but-recommended).
+- **Vercel** (the page host) only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen. Any free static host works; the steps for Vercel, Cloudflare Pages and Netlify are under [Deploy](#3-the-web-page-optional-but-recommended).
 - **Render** runs the server. It can also serve the page itself, so a separate page host is optional.
 - **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
 
@@ -158,7 +158,7 @@ New → Blueprint from this GitHub repo (it reads `render.yaml`), then set these
 | `SUPABASE_URL` | project address, e.g. `https://abcdxyz.supabase.co` | always |
 | `SUPABASE_SERVICE_KEY` | the service_role secret key | always |
 | `ADMIN_PASSWORD` | your admin password | always |
-| `CORS_ORIGINS` | the address of your page host, e.g. `https://symbiosis-volleyball-league.netlify.app` | only with a separate page host |
+| `CORS_ORIGINS` | the address of your page host, e.g. `https://symbiosis-volleyball-league.vercel.app` | only with a separate page host |
 
 For `CORS_ORIGINS`, capitals, quotes, spaces and a trailing slash are ignored, a missing `https://` is added, several addresses can be separated by commas (list every page host you use), and `*` allows any page.
 
@@ -172,8 +172,8 @@ Without a separate page host, a visitor to a sleeping Render server first sees R
 
 | Host | Settings |
 |---|---|
+| **Vercel** (the one in use; Hobby plan, personal use) | Add New → Project, Framework **Vite**, Root Directory `web` (build `npm run build`, output `dist`), variable `VITE_API`. |
 | **Cloudflare Pages** (no usage credits to run out) | Workers & Pages → Create → Pages → Connect to Git. Build command `cd web && npm install && npm run build`, output directory `web/dist`, variable `VITE_API`. |
-| **Vercel** (Hobby plan, personal use) | Add New → Project, Framework **Vite**, Root Directory `web` (build `npm run build`, output `dist`), variable `VITE_API`. |
 | **Netlify** | New site from Git; `netlify.toml` sets the build. Add `VITE_API` under Site configuration → Environment variables (leave "Contains secret values" unticked). Note: when a team runs out of Netlify credits, production deploys pause and the live page stays on its last build. |
 
 Then in Render set `CORS_ORIGINS` to the page host's address (several addresses separated by commas) and save. Share the page host's address; the spectator link is `https://<page-host>/#watch`. Without `VITE_API` the page talks to the server it was loaded from, so opening the Render address itself always shows the newest version.
