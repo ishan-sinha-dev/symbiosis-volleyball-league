@@ -66,8 +66,9 @@ def standings(T, ids):
         for me, got, lost in ((m["a"], m["sa"], m["sb"]), (m["b"], m["sb"], m["sa"])):
             r = rows[me]
             r["p"] += 1
-            r["sw"] += got
-            r["sl"] += lost
+            if not m.get("bye"):  # a bye is a win without sets: match-win points only
+                r["sw"] += got
+                r["sl"] += lost
             r["w" if got > lost else "l"] += 1
     for r in rows.values():
         r["diff"] = r["sw"] - r["sl"]
@@ -161,8 +162,21 @@ def set_result(T, ids, key, sa, sb):
         raise ValueError("No such match")
     before = _seeds(T, ids)
     m["sa"], m["sb"] = sa, sb
+    m.pop("bye", None)  # a typed result replaces a bye
     if _seeds(T, ids) != before:  # the qualifying teams changed -> playoff results no longer apply
         T["playoffs"].clear()
+
+
+def set_bye(T, ids, key, side):
+    """Bye: the team on `side` ('a' or 'b') wins this league match without playing. It earns the match-win points only (no set points
+    for either team); the other team gets a loss and no set penalty. Replaces any earlier result."""
+    if side not in ("a", "b"):
+        raise ValueError("Say which team gets the bye")
+    if key in DEPENDS:
+        raise ValueError("A bye is only for league matches")
+    n = T["settings"]["setsToWin"]
+    set_result(T, ids, key, n if side == "a" else 0, n if side == "b" else 0)
+    next(x for x in T["matches"] if x["id"] == key)["bye"] = True
 
 
 def clear_result(T, ids, key):
@@ -176,6 +190,7 @@ def clear_result(T, ids, key):
     if not m:
         raise ValueError("No such match")
     m["sa"] = m["sb"] = None
+    m.pop("bye", None)
     T["playoffs"].clear()
 
 

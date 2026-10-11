@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Bye:** a button on each league match gives one team the win without playing: match-win points only, no set points for either team.
 - **Move to another day:** move the first N matches of a day to any other day, which also undoes an accidental push to the next day; the push confirmation now names the count and the day.
 - **Glowing ongoing event:** the newest event is a bright glowing box on the first screen; hover makes it normal.
 - **Locked results:** a saved match is read-only until the admin unlocks it, and locks again after a change.

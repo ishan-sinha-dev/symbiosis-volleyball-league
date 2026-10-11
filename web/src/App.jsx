@@ -647,7 +647,7 @@ function ScheduleRow({ it, Name, admin, act, all }) {
     <div className="card sched">
       <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}</div>
       <div className="row" style={{ gap: 10, margin: '4px 0' }}>
-        <Name id={it.a} label={it.aLabel} /><b>{done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
+        <Name id={it.a} label={it.aLabel} /><b>{it.bye ? 'Bye' : done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
       </div>
       {it.potm && <div className="potm">⭐ Player of the match: <b>{it.potm}</b></div>}
       {admin && done && (unlocked
@@ -691,7 +691,7 @@ function Schedule({ T, Name, admin, act, tm }) {
   const [pf, setPf] = useState({ date: '', count: 3, gap: 24, until: '21:00', closeGap: true })
   const [f, setF] = useState({ date: '2026-10-08', time: '17:00', gap: 24, perDay: 10, playoffs: true, pDate: '2026-10-11', pTime: '16:00', pGap: '100,65,100' })
   const items = [
-    ...T.matches.map(m => ({ key: m.id, title: `League · Match ${m.no}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb })),
+    ...T.matches.map(m => ({ key: m.id, title: `League · Match ${m.no}`, a: m.a, b: m.b, sa: m.sa, sb: m.sb, bye: m.bye })),
     ...T.playoffs.map(n => ({ key: n.key, title: n.label, a: n.a, b: n.b, aLabel: n.aLabel, bLabel: n.bLabel, sa: n.sa, sb: n.sb })),
   ].map(i => ({ ...i, ...(T.schedule[i.key] || {}), potm: T.potm[i.key] }))
   const nm = (id, label) => (id ? tm(id).name : label)
@@ -827,16 +827,20 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, m
   return (
     <div className="card match">
       <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <LiveBadge live={live} />}</div>
-      <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
-      <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
+      <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{m.bye ? (m.sa > m.sb ? 'W' : '–') : done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
+      <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{m.bye ? (m.sb > m.sa ? 'W' : '–') : done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
       <SetScores live={live} sets={sets} />
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
+      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{m.bye ? 'Bye · won without playing' : done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
       {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
       {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
       {admin && (
         <Lockable locked={done} deps={[m.sa, m.sb, potm, JSON.stringify(sets)]}>
           {!live && <SetScoreEntry k={m.id} a={tm(m.a).name} b={tm(m.b).name} sets={sets} maxSets={maxSets} act={act} />}
           <ScoreEntry k={m.id} a="Team A" b="Team B" sa={m.sa} sb={m.sb} act={act} />
+          <div className="row byerow">
+            <span className="mut">Bye (win, no set points):</span>
+            {[['a', m.a], ['b', m.b]].map(([side, id]) => <button key={side} disabled={m.bye && (side === 'a') === (m.sa > m.sb)} onClick={() => act({ type: 'setBye', match: m.id, side })}>{tm(id).name}</button>)}
+          </div>
           <PotmEntry k={m.id} a={m.a} b={m.b} value={potm} s={s} act={act} />
           <div className="row" style={{ marginTop: 8 }}>
             <select value={other} onChange={e => setOther(e.target.value)} style={{ minWidth: 0, flex: 1 }} aria-label="Swap with">
