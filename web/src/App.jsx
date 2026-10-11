@@ -605,6 +605,7 @@ function Tournament({ s, act, admin }) {
           <ol className="fmt">
             <li><b>League stage.</b> Single round robin: all {s.teams.length} teams play each other once ({s.teams.length * (s.teams.length - 1) / 2} matches in {s.teams.length - 1} rounds). Each match is {bestOf(st.setsToWin)} sets (first to {st.setsToWin}), every set played to {st.leagueSetPoints} points.</li>
             <li><b>Points.</b> {st.matchWin} points for winning a match, {inrPts(st.setWin)} for every set won and {inrPts(st.setLoss)} for every set lost (so points can go below zero). Example: a {st.setsToWin}-0 win earns {st.matchWin + st.setWin * st.setsToWin} points and the loser gets {inrPts(st.setLoss * st.setsToWin)}.</li>
+            <li><b>Bye.</b> The team given a bye wins without playing and earns {st.matchWin} points, with no set points. The other team gets {inrPts(st.byeLoss)} points and a loss, with no set points either.</li>
             <li><b>Table order.</b> Points, then matches won, then set difference, then sets won.</li>
             <li><b>Playoffs: the top {T.qualify} qualify.</b> {T.format === 'ipl' ? 'Qualifier 1: 1st v 2nd. Eliminator: 3rd v 4th. Qualifier 2: loser of Qualifier 1 v winner of the Eliminator. Final: winner of Qualifier 1 v winner of Qualifier 2.'
               : T.format === 'semis' ? 'Semi-final 1: 1st v 4th. Semi-final 2: 2nd v 3rd. Final: the two semi-final winners.' : 'The top two teams play the Final.'}</li>
@@ -961,6 +962,7 @@ function TournamentSettings({ st, T, act }) {
         <Fld label="Per match won"><input type="number" value={f.matchWin} onChange={e => setF({ ...f, matchWin: e.target.value })} /></Fld>
         <Fld label="Per set won"><input type="number" value={f.setWin} onChange={e => setF({ ...f, setWin: e.target.value })} /></Fld>
         <Fld label="Per set lost (use a minus)"><input type="number" value={f.setLoss} onChange={e => setF({ ...f, setLoss: e.target.value })} /></Fld>
+        <Fld label="Losing to a bye (use a minus)"><input type="number" value={f.byeLoss} onChange={e => setF({ ...f, byeLoss: e.target.value })} /></Fld>
       </div>
       <div className="sect">League matches</div>
       <div className="fgrid">

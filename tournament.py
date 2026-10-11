@@ -1,9 +1,9 @@
 """Tournament logic: round-robin fixtures, schedule, standings and the IPL-style playoff graph. Pure functions on a plain dict, no web code."""
 import datetime
 
-# league points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost; setsToWin = sets needed to win a league match (2 = best of 3)
+# league points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost, byeLoss (negative) for the team that loses to a bye; setsToWin = sets needed to win a league match (2 = best of 3)
 # knockouts: koSets = sets needed per playoff match (3 = best of 5); *SetPoints are the points each set is played to (shown on the Format page only)
-DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
+DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "byeLoss": -2, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
             "koSets": {"q1": 3, "elim": 2, "q2": 3, "final": 3}, "format": "ipl"}
 # playoff match -> later matches that depend on its winner/loser
 DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "final": []}
@@ -59,7 +59,7 @@ def fixtures(ids):
 
 def standings(T, ids):
     s = T["settings"]
-    rows = {i: {"team": i, "p": 0, "w": 0, "l": 0, "sw": 0, "sl": 0} for i in ids}
+    rows = {i: {"team": i, "p": 0, "w": 0, "l": 0, "sw": 0, "sl": 0, "bl": 0} for i in ids}
     for m in T["matches"]:
         if m["sa"] is None:
             continue
@@ -70,9 +70,10 @@ def standings(T, ids):
                 r["sw"] += got
                 r["sl"] += lost
             r["w" if got > lost else "l"] += 1
+            r["bl"] += bool(m.get("bye")) and got < lost  # lost to a bye
     for r in rows.values():
         r["diff"] = r["sw"] - r["sl"]
-        r["pts"] = s["matchWin"] * r["w"] + s["setWin"] * r["sw"] + s["setLoss"] * r["sl"]
+        r["pts"] = s["matchWin"] * r["w"] + s["setWin"] * r["sw"] + s["setLoss"] * r["sl"] + s["byeLoss"] * r["bl"]
     order = {i: k for k, i in enumerate(ids)}
     # tie-breaks: points, matches won, set difference, sets won, then team order
     return sorted(rows.values(), key=lambda r: (-r["pts"], -r["w"], -r["diff"], -r["sw"], order[r["team"]]))
