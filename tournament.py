@@ -3,7 +3,7 @@ import datetime
 
 # league points: +matchWin per match won, +setWin per set won, setLoss (negative) per set lost, byeLoss (negative) for the team that loses to a bye; setsToWin = sets needed to win a league match (2 = best of 3)
 # knockouts: koSets = sets needed per playoff match (3 = best of 5); *SetPoints are the points each set is played to (shown on the Format page only)
-DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "byeLoss": -2, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
+DEFAULTS = {"matchWin": 2, "setWin": 1, "setLoss": -1, "byeLoss": -5, "setsToWin": 2, "leagueSetPoints": 15, "knockoutSetPoints": 25,
             "koSets": {"q1": 3, "elim": 2, "q2": 3, "final": 3}, "format": "ipl"}
 # playoff match -> later matches that depend on its winner/loser
 DEPENDS = {"q1": ["q2", "final"], "elim": ["q2", "final"], "q2": ["final"], "final": []}
@@ -38,6 +38,8 @@ def upgrade(T):
     T.setdefault("sets", {})  # match key -> the set scores of a finished live-scored match
     T.setdefault("order", [m["id"] for m in T.get("matches", [])])
     saved = T.get("settings", {})
+    if saved.get("byeLoss") == -2:  # the first version of this rule used -2; it is -5 now (saved states are moved over once)
+        saved["byeLoss"] = -5
     T["settings"] = {**DEFAULTS, **saved, "koSets": {**DEFAULTS["koSets"], **saved.get("koSets", {})}}
     return T
 

@@ -3,7 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
-- **Losing to a bye costs 2 points:** the team the bye was given against gets −2 (editable under Tournament → Format).
+- **Losing to a bye costs 5 points:** the team the bye was given against gets −5 (editable under Tournament → Format).
 - **Bye:** a button on each league match gives one team the win without playing: match-win points only, no set points for either team.
 - **Move to another day:** move the first N matches of a day to any other day, which also undoes an accidental push to the next day; the push confirmation now names the count and the day.
 - **Glowing ongoing event:** the newest event is a bright glowing box on the first screen; hover makes it normal.
