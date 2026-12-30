@@ -577,8 +577,11 @@ function ScoreEntry({ k, a, b, sa, sb, act }) {
   )
 }
 
-function Tournament({ s, act, admin }) {
+const fmtStamp = t => new Date(t * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+
+function Tournament({ s, act, admin: isAdmin }) {
   const [view, setView] = useState('standings')
+  const admin = isAdmin && !s.tournament.endedAt   // once the tournament has ended it is read-only, for the admin too
   const T = s.tournament, st = T.settings, tm = id => s.teams.find(t => t.id === id)
   const Name = ({ id, label }) => id ? <span className="tname"><TeamMark t={tm(id)} size={22} /> {tm(id).name}</span> : <span className="mut">{label}</span>
   const played = T.matches.filter(m => m.sa != null).length
@@ -587,6 +590,7 @@ function Tournament({ s, act, admin }) {
   const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['potm', 'Player of the match'], ['format', 'Format']]
   return (
     <>
+      {T.endedAt && <div className="card ended"><b>The tournament has ended</b><span className="mut">Closed on {fmtStamp(T.endedAt)}{T.champion ? <> · Champions: <b>{tm(T.champion)?.name}</b></> : null}</span></div>}
       <div className="row" style={{ marginBottom: 16 }}>
         {subs.map(([k, l]) => <button key={k} className={'seg' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
         <span className="mut">{T.matches.length ? `${played}/${T.matches.length} league matches played` : 'League not scheduled yet'}</span>
@@ -1093,20 +1097,33 @@ function Admin({ s, act, token, toast, logout }) {
     <>
       <h3>Import players</h3>
       <div className="card panel">
-        <p className="hint">Duplicates, headings and private columns (email, phone, PRN) are skipped automatically. Import again any time to add new registrations.</p>
-        <p className="tip">For player photos, share the registration sheet <b>and</b> the form's photo folder as <b>"Anyone with the link"</b>.</p>
-        <div className="fgrid one">
-          <Fld label="1 · Google Sheet link"><span className="inline"><input placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
-            <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import</button></span></Fld>
-          <Fld label="2 · Excel or CSV file"><input type="file" accept=".xlsx,.xls,.csv" onChange={upload} /></Fld>
-          <Fld label="3 · Paste CSV text"><textarea value={csv} onChange={e => setCsv(e.target.value)} /></Fld>
+        <p className="hint">Duplicates, headings and private columns (email, phone, PRN) are skipped automatically. Import again any time to add new registrations</p>
+        <p className="tip">For player photos, share the registration sheet <b>and</b> the form's photo folder as <b>"Anyone with the link"</b></p>
+        <div className="imports">
+          <div className="impcol">
+            <Fld label="1 · Google Sheet link"><span className="pair"><input placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
+              <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import</button></span></Fld>
+            <Fld label="2 · Excel or CSV file"><input type="file" accept=".xlsx,.xls,.csv" onChange={upload} /></Fld>
+          </div>
+          <div className="impcol">
+            <Fld label="3 · Paste CSV text"><textarea value={csv} onChange={e => setCsv(e.target.value)} /></Fld>
+            <div className="actions"><button className="pri" disabled={!csv} onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted text</button></div>
+          </div>
         </div>
-        <div className="actions"><button className="pri" disabled={!csv} onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted text</button></div>
-        <div className="fgrid one" style={{ marginTop: 16 }}>
-          <Fld label="Add one player"><span className="inline"><input placeholder="Player name" value={name} onChange={e => setName(e.target.value)} />
-            <button disabled={!name} onClick={() => { act({ type: 'addPlayer', name }); setName('') }}>Add</button></span></Fld>
+      </div>
+      <h3>Players</h3>
+      <div className="card panel">
+        <div className="imports">
+          <div className="impcol">
+            <Fld label="Add one player"><span className="pair"><input placeholder="Player name" value={name} onChange={e => setName(e.target.value)} />
+              <button disabled={!name} onClick={() => { act({ type: 'addPlayer', name }); setName('') }}>Add player</button></span></Fld>
+          </div>
+          <div className="impcol">
+            <div className="fld"><span>Unsold players</span>
+              <div className="actions"><button disabled={!s.players.some(p => p.status === 'unsold' && !isOut(p))} onClick={() => act({ type: 'repool' })}>Move unsold back to pool</button></div></div>
+            <p className="hint">Players who went unsold twice stay unsold</p>
+          </div>
         </div>
-        <div className="actions"><button onClick={() => act({ type: 'repool' })}>Move all unsold back to pool</button></div>
       </div>
       <h3>Bid rules</h3>
       <div className="card panel">
@@ -1151,6 +1168,24 @@ function Admin({ s, act, token, toast, logout }) {
           <input placeholder="Captain" aria-label="Captain" value={tc} onChange={e => setTc(e.target.value)} />
           <button className="pri" disabled={!tn || !tc} onClick={() => { act({ type: 'addTeam', name: tn, captain: tc }); setTn(''); setTc('') }}>Add team</button>
         </div>
+      </div>
+      <h3>Tournament</h3>
+      <div className="card panel">
+        {(() => {
+          const T = s.tournament, played = T.matches.filter(m => m.sa != null).length
+          if (T.endedAt) return (
+            <>
+              <p className="hint">The tournament ended on <b>{fmtStamp(T.endedAt)}</b>. Results, scores and the schedule cannot be changed while it is closed</p>
+              <div className="actions"><button onClick={() => ask('Reopen the tournament? Results, scores and the schedule can be changed again.').then(y => y && act({ type: 'reopenTournament' }))}><I c={LockOpen} /> Reopen tournament</button></div>
+            </>
+          )
+          return (
+            <>
+              <p className="hint">{T.matches.length ? `${played} of ${T.matches.length} league matches played${T.champion ? ' · the Final has been decided' : ''}. Ending the tournament shows everyone the date and time and makes results, scores and the schedule final. You can reopen it here` : 'There are no fixtures yet. Create them under Tournament → Fixtures & results before ending the tournament'}</p>
+              <div className="actions"><button className="bad" disabled={!T.matches.length} onClick={() => ask(`End the tournament now?${played < T.matches.length ? ` ${T.matches.length - played} league match${T.matches.length - played === 1 ? ' is' : 'es are'} still unplayed.` : ''}${T.champion ? '' : ' No champion has been decided yet.'} Results, scores and the schedule become final, and everyone sees the date and time. You can reopen it from here.`).then(y => y && act({ type: 'endTournament' }))}><I c={Flag} /> End tournament</button></div>
+            </>
+          )
+        })()}
       </div>
       <h3>Danger zone</h3>
       <div className="card panel">

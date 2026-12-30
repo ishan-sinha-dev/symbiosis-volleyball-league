@@ -27,7 +27,7 @@ def active(T, n=None):
 
 
 def new():
-    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": [], "potm": {}, "live": {}, "sets": {}}
+    return {"settings": {**DEFAULTS, "koSets": dict(DEFAULTS["koSets"])}, "matches": [], "playoffs": {}, "schedule": {}, "order": [], "potm": {}, "live": {}, "sets": {}, "endedAt": None}
 
 
 def upgrade(T):
@@ -37,6 +37,7 @@ def upgrade(T):
     T.setdefault("live", {})  # match key -> {"sets": [[a, b], ...] finished sets (points), "cur": [a, b] set in progress}
     T.setdefault("sets", {})  # match key -> the set scores of a finished live-scored match
     T.setdefault("order", [m["id"] for m in T.get("matches", [])])
+    T.setdefault("endedAt", None)  # when the admin ended the tournament (seconds since 1970), or None while it is open
     saved = T.get("settings", {})
     if saved.get("byeLoss") == -2:  # the first version of this rule used -2; it is -5 now (saved states are moved over once)
         saved["byeLoss"] = -5
@@ -571,5 +572,5 @@ def view(T, ids):
     po = playoffs(T, ids, live=True)
     final = po[-1]
     f = fmt(T, len(ids))
-    return {"settings": T["settings"], "format": f, "qualify": FORMATS[f][1], "keys": FORMATS[f][0], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
+    return {"endedAt": T.get("endedAt"), "settings": T["settings"], "format": f, "qualify": FORMATS[f][1], "keys": FORMATS[f][0], "matches": numbered(T), "standings": standings(T, ids), "playoffs": po,
             "schedule": T.get("schedule", {}), "live": T.get("live", {}), "sets": T.get("sets", {}), "potm": T.get("potm", {}), "leagueDone": league_done(T), "champion": final["winner"], "rounds": max((m["round"] for m in T["matches"]), default=0)}

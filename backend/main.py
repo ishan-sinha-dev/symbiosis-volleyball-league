@@ -576,6 +576,24 @@ def act(role, me, b):
             if lg and not (lg.startswith("data:image/") and len(lg) < 400_000):
                 fail("Logo must be a small image")
             tm["logo"] = lg
+    elif t == "endTournament":  # the admin's button on the Admin page; the date and time are recorded and shown to everyone
+        T = S["tournament"]
+        if T.get("endedAt"):
+            fail("The tournament has already ended")
+        if not T["matches"]:
+            fail("There is no tournament to end yet: create the fixtures first")
+        if T.get("live"):
+            fail("A match is being scored live; finish or stop it first")
+        T["endedAt"] = int(time.time())
+        note("The tournament has ended")
+        return "Tournament ended"
+    elif t == "reopenTournament":
+        T = S["tournament"]
+        if not T.get("endedAt"):
+            fail("The tournament is not closed")
+        T["endedAt"] = None
+        note("The tournament was reopened")
+        return "Tournament reopened"
     elif t == "renameEvent":  # only the name shown changes; the event's id stays, so logins and spectator links keep working
         name = " ".join(str(b.get("name") or "").split())[:40]
         if not slug(name):
@@ -636,6 +654,8 @@ def act(role, me, b):
             fail("The admin password cannot be changed")
     elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "moveFirst", "setBye", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "livePause", "liveStop", "setScores"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
+        if T.get("endedAt"):  # results, scores and the schedule are final until the admin reopens it
+            fail("The tournament has ended. Reopen it from the Admin page to change anything")
         try:
             if t == "genFixtures":
                 T["matches"], T["playoffs"] = tn.fixtures(ids), {}
@@ -646,6 +666,7 @@ def act(role, me, b):
                 return f"Created {len(T['matches'])} fixtures"
             if t == "resetTournament":
                 T["matches"], T["playoffs"], T["schedule"], T["order"], T["potm"], T["live"], T["sets"] = [], {}, {}, [], {}, {}, {}
+                T["endedAt"] = None
                 return "Tournament reset"
             if t == "setPotm":
                 tn.set_potm(T, b.get("match"), b.get("name"))
@@ -891,7 +912,7 @@ HIST, REDO = _PerEvent(), _PerEvent()  # [(label, snapshot)], newest last; kept 
 KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
 LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
-          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "removeAllTeams": "remove all teams", "endAuction": "end of the auction", "reopenAuction": "reopening the auction", "settings": "settings change", "resetAll": "auction reset",
+          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "removeAllTeams": "remove all teams", "endAuction": "end of the auction", "reopenAuction": "reopening the auction", "endTournament": "end of the tournament", "reopenTournament": "reopening the tournament", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "moveFirst": "matches moved to another day", "setBye": "bye", "liveEndSet": "set score", "setScores": "set scores"}

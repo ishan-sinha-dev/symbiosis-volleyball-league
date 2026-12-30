@@ -53,6 +53,7 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | Player of the Match | Picked per match, with an automatic leaderboard |
 | Scheduling | Auto-fill dates and times; move, swap, push and pull matches between days |
 | Locked results | Saved matches are locked until the admin unlocks them |
+| End tournament | The admin ends the tournament from the Admin page; the date and time are shown and results, scores and the schedule become final |
 | Undo / redo | The last 50 admin changes can be taken back or restored |
 | Player import | Excel, CSV or a shared Google Sheet link; private columns are never stored |
 | Roles | Admin (full control), team captain and spectator (view only) |
@@ -280,12 +281,14 @@ Every match has a date and time, grouped by day for everyone.
 
 ### Admin tools
 
-- **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log, resets, ending or reopening the auction and removing all teams. Renaming and deleting an event are not undoable. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
+- **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log, resets, ending or reopening the auction or the tournament, and removing all teams. Renaming and deleting an event are not undoable. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
 - **Admin password.** It cannot be changed from the app by anyone, the admin included, and it is never shown on any screen.
 - **Teams.** Each team is one row with its name, captain and purse, each with its own edit button, plus a logo button (**Upload logo**, or **Change logo** when the team already has one), **Remove logo** for a logo you uploaded, and **Remove team**; on a phone the row stacks. Add a team with its captain, or remove one (its players return to the pool). Purses cannot be edited once the auction has ended. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
 - **Rules.** Edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log.** Empties the live log only; sales, purses and results are untouched.
 - **Reset.** Reset the auction or reset the tournament, each behind a confirmation. Resetting the auction returns every player to the pool, restores the purses, reopens an ended auction and clears the unsold-twice marks.
+- **End tournament.** In the Admin tab, **End tournament** closes the tournament after a confirmation that says how many league matches are unplayed and whether a champion has been decided. Everyone then sees "The tournament has ended" with the date and time on the Tournament tab. Results, set scores, Player of the Match, the schedule, the format and the fixtures can no longer be changed, and a match being scored live must be finished or stopped first. **Reopen tournament** in the same place makes it editable again, and ending it can be undone.
+- **Import and Players panels.** Import players offers the three sources side by side on a laptop and stacked on a phone. Adding a single player and moving unsold players back to the pool are in the Players panel beneath it.
 - **Remove all teams.** Clears the team list in one step: every bought player returns to the pool and the captains' logins stop working. It needs the tournament to be reset first and no player on the block, and it can be undone.
 - **Rename event.** Changes only the name shown; logins and spectator links keep working.
 - **Delete event.** Removes the event for good (players, bids, purses, results and schedule) after the admin password is entered again. Everybody watching it returns to the first screen. The last remaining event cannot be deleted, and this cannot be undone.

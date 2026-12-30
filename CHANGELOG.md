@@ -3,6 +3,9 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **End tournament:** a button in the Admin tab closes the tournament; everyone sees the date and time, and results, scores and the schedule are final until the admin reopens it.
+- **Import players panel:** the three import sources sit side by side on a laptop and stack on a phone, with matching input and button widths; adding one player and moving unsold players back are in their own Players panel.
+- **Change logo:** the logo button says Change logo when a team already has one.
 - **Admin password is locked:** nobody, the admin included, can change it from the app, and it is no longer shown on the Admin page or sent to any screen.
 - **Admin page layout:** bid rules, teams, the danger zone and the event tools are aligned panels on a laptop and stack cleanly on a phone; team rows replace the cramped table, button labels no longer break mid-word, and Undo and Redo are icons on a phone.
 - **New event asks for the user ID too:** the form has three boxes (event name, user ID, password), and the server checks the admin user ID as well as the password.

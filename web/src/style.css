@@ -308,3 +308,17 @@ button.icon:hover:not(:disabled) { background:var(--card2); border-color:var(--l
   header .undo { width:40px; padding:0 }
   .fld .inline { flex-wrap:wrap } .fld .inline input { min-width:0; flex:1 1 160px }
 }
+
+/* admin: import and player tools on a two-column grid that becomes one column on a phone */
+.imports { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 24px; align-items:start; margin-top:12px }
+.panel > .imports:first-child { margin-top:0 }
+.impcol { display:grid; gap:12px; min-width:0 } .impcol .hint { margin:0 }
+.imports .fld > span { min-height:0 } .imports .actions { margin-top:0 }
+.pair { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px } .pair button { min-width:112px }
+input[type=file] { width:100%; padding:4px; color:var(--sec) }
+input[type=file]::file-selector-button { font:inherit; margin-right:12px; min-height:28px; padding:4px 12px; border-radius:6px; border:1px solid var(--line); background:var(--card2); color:var(--fg); cursor:pointer }
+.ended { display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline; margin-bottom:16px; border-color:var(--acc) }
+@media (max-width:760px) {
+  .imports { grid-template-columns:1fr }
+  .pair button { min-width:96px }
+}
