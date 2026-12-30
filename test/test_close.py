@@ -1,4 +1,4 @@
-"""Auction closing date: python test/test_close.py (isolated temp state)"""
+"""Ending the auction, players unsold twice, calling a chosen player: python test/test_close.py (isolated temp state)"""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))  # find main.py in backend/
 import os, tempfile, time
 import main
@@ -13,19 +13,57 @@ def A(tok=adm, **k): return c.post("/api/act", json={"token": tok, **k})
 def ok(label, cond):
     print(("PASS " if cond else "FAIL ") + label)
     if not cond: fails.append(label)
-A(type="addPlayer", name="P1"); A(type="addPlayer", name="P2")
-future = int(time.time()) + 3600
-ok("admin sets a closing date", A(type="settings", closeAt=future).status_code == 200 and main.S["settings"]["closeAt"] == future)
-ok("before the date everything works", A(type="start").status_code == 200 and A(type="bid", team="aces").status_code == 200)
-A(type="settings", closeAt=int(time.time()) - 1)
-for typ, kw in [("bid", {"team": "setpoint"}), ("sold", {}), ("unsold", {}), ("undo", {}), ("start", {}), ("repool", {})]:
+S = main.S
+for nm in ["P1", "P2", "P3", "P4"]: A(type="addPlayer", name=nm)
+pid = lambda nm: next(p["id"] for p in S["players"] if p["name"] == nm)
+st = lambda nm: main.player(pid(nm))["status"]
+
+# the auctioneer calls a chosen player straight to the block
+ok("a captain cannot call a player", A(cap, type="start", player=pid("P3")).status_code == 400)
+ok("the admin calls the chosen player", A(type="start", player=pid("P3")).status_code == 200 and S["current"]["player"] == pid("P3"))
+ok("only one player on the block at a time", A(type="start", player=pid("P1")).status_code == 400)
+A(type="bid", team="aces"); A(type="sold")
+r = A(type="start", player=pid("P3"))
+ok("a sold player cannot be called again", r.status_code == 400 and "already sold" in r.text)
+
+# unsold twice: the player stays unsold and never returns to the block
+A(type="start", player=pid("P1")); A(type="unsold")
+ok("unsold once: counted, still allowed back", main.player(pid("P1"))["unsold"] == 1 and st("P1") == "unsold")
+A(type="start", player=pid("P2")); A(type="unsold")
+ok("send back to pool returns players unsold once", A(type="repool").status_code == 200 and st("P1") == "pool" and st("P2") == "pool")
+A(type="start", player=pid("P1")); A(type="unsold")
+ok("unsold twice is recorded", main.player(pid("P1"))["unsold"] == 2 and st("P1") == "unsold")
+r = A(type="start", player=pid("P1"))
+ok("unsold twice: cannot be called to the block", r.status_code == 400 and "unsold 2 times" in r.text and S["current"] is None)
+A(type="start", player=pid("P2")); A(type="withdraw")
+ok("returning a player to the pool is not an unsold", main.player(pid("P2"))["unsold"] == 1)
+A(type="start", player=pid("P2")); A(type="unsold")
+ok("with only twice-unsold players, nothing returns to the pool", A(type="repool").status_code == 400 and st("P1") == "unsold" and st("P2") == "unsold")
+for _ in range(6):
+    if A(type="start").status_code == 200:
+        ok("the random draw never picks a twice-unsold player", S["current"]["player"] == pid("P4")); A(type="withdraw")
+ok("the view tells the page who is out", next(p for p in main.view(False)["players"] if p["name"] == "P1")["unsold"] == 2)
+ok("the admin can still hand a twice-unsold player to a team", A(type="assign", player=pid("P1"), team="aces", price=20000).status_code == 200 and st("P1") == "sold")
+
+# ending the auction: the admin's button, with the date and time recorded
+ok("a captain cannot end the auction", A(cap, type="endAuction").status_code == 400)
+A(type="start", player=pid("P4"))
+ok("not while a player is on the block", A(type="endAuction").status_code == 400 and not S["settings"].get("closedAt"))
+A(type="withdraw")
+t0 = int(time.time())
+ok("the admin ends the auction and the time is recorded", A(type="endAuction").status_code == 200 and t0 <= S["settings"]["closedAt"] <= t0 + 5 and main.view(False)["settings"]["closedAt"] == S["settings"]["closedAt"])
+ok("it cannot be ended twice", A(type="endAuction").status_code == 400)
+for typ, kw in [("start", {}), ("start", {"player": pid("P4")}), ("bid", {"team": "setpoint"}), ("sold", {}), ("unsold", {}), ("undo", {}), ("repool", {}), ("release", {"player": pid("P3")})]:
     r = A(type=typ, **kw)
-    ok(f"closed: {typ} refused", r.status_code == 400 and "closed" in r.text)
-ok("closed: assign refused", A(type="assign", player=main.S["players"][1]["id"], team="aces", price=0).status_code == 400)
-ok("closed: the admin can still manage the rest", A(type="addPlayer", name="P3").status_code == 200 and A(type="withdraw").status_code == 200 and A(type="genFixtures").status_code == 200)
-ok("a captain still cannot do anything", A(cap, type="settings", closeAt=0).status_code == 400)
-A(type="settings", closeAt=int(time.time()) + 3600)
-ok("moving the date forward reopens it", A(type="start").status_code == 200)
-A(type="settings", closeAt="")
-ok("an empty date clears it", main.S["settings"]["closeAt"] is None and A(type="bid", team="setpoint").status_code == 200)
+    ok(f"ended: {typ} refused", r.status_code == 400 and "ended" in r.text)
+ok("ended: assign refused", A(type="assign", player=pid("P4"), team="aces", price=0).status_code == 400)
+ok("ended: the admin can still manage the rest", A(type="addPlayer", name="P5").status_code == 200 and A(type="genFixtures").status_code == 200)
+ok("a captain cannot reopen it", A(cap, type="reopenAuction").status_code == 400)
+ok("the admin reopens it", A(type="reopenAuction").status_code == 200 and not S["settings"]["closedAt"] and A(type="start", player=pid("P4")).status_code == 200)
+ok("reopening an open auction is refused", A(type="reopenAuction").status_code == 400)
+A(type="withdraw"); A(type="endAuction"); A(type="undoLast")
+ok("Undo takes back ending the auction", not S["settings"].get("closedAt"))
+A(type="endAuction"); A(type="resetAll")
+ok("resetting the auction reopens it and clears the unsold counts", not S["settings"].get("closedAt") and all("unsold" not in p and p["status"] == "pool" for p in S["players"]))
+ok("the old closing-date setting is gone", A(type="settings", closeAt=int(time.time()) - 5).status_code == 200 and "closeAt" not in S["settings"] and A(type="start").status_code == 200)
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeftRight, CalendarDays, Check, Crown, Gavel, Lock, Menu, Pause, Pencil, Play, Redo2, Search, Shuffle, Star, Trash2, TriangleAlert, Undo2, X } from 'lucide-react'
+import { ArrowLeftRight, CalendarDays, Megaphone, Flag, LockOpen, Check, Crown, Gavel, Lock, Menu, Pause, Pencil, Play, Redo2, Search, Shuffle, Star, Trash2, TriangleAlert, Undo2, X } from 'lucide-react'
 import { API, Ball, Loader } from './Boot.jsx'
 
 // one line-icon set, one size and stroke; icons take the colour of the text around them
@@ -14,7 +14,7 @@ const inr = n => {
 const fmtLog = m => m.replace(/Rs ([\d,]+)/g, (_, x) => inr(+x.replace(/,/g, '')))
 const load = () => { try { return JSON.parse(localStorage.svl) } catch { return null } }
 const OK = { setPotm: 'Player of the match saved', clearLog: 'Live log cleared', undoLast: 'Undone', redoLast: 'Redone', pullForward: 'Matches pulled forward', shiftSchedule: 'Match moved', swapSchedule: 'Matches swapped', setSchedule: 'Schedule saved', autoSchedule: 'League schedule created', genFixtures: 'Fixtures created', setResult: 'Result saved', clearResult: 'Result cleared', tournamentSettings: 'Tournament settings saved', resetTournament: 'Tournament reset', bid: 'Bid placed', start: 'Player is on the block', undo: 'Last bid undone', sold: 'Player sold', unsold: 'Marked unsold', withdraw: 'Player returned to pool',
-  assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
+  assign: 'Player added to team', release: 'Player released and refunded', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
 const ask = (msg, input, type) => new Promise(res => openDialog({ msg, input, type, res }))   // ask('Sure?') -> true/false ; ask('Name', 'x') -> string | null ; ask('Password', '', 'password') hides what is typed
@@ -250,6 +250,7 @@ export default function App() {
   )
 }
 
+const isOut = p => (p.unsold || 0) >= 2   // went unsold twice: stays unsold, never returns to the block
 const genderOf = p => { const g = String(p?.info?.Gender || '').trim().toLowerCase(); return g.startsWith('f') ? 'Female' : g.startsWith('m') ? 'Male' : null }
 
 // Highest price so far for a gender: the best sale, or the live bid on the block if that is already higher
@@ -323,9 +324,7 @@ function BidHistory({ id, token, s, col, onClose }) {
 }
 
 function Auction({ s, act, admin, me, col, goTournament }) {
-  const [now, setNow] = useState(Date.now())
-  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 15000); return () => clearInterval(t) }, [])
-  const closeAt = s.settings.closeAt, closed = !!closeAt && now >= closeAt * 1000
+  const closedAt = s.settings.closedAt, closed = !!closedAt
   const cur = s.current, p = cur && s.players.find(x => x.id === cur.player)
   const lead = cur && s.teams.find(t => t.id === cur.team)
   const n = st => s.players.filter(x => x.status === st).length
@@ -338,21 +337,28 @@ function Auction({ s, act, admin, me, col, goTournament }) {
         <div className="stat"><b>{n('sold')}</b><span>Sold</span></div>
         <div className="stat"><b>{n('unsold')}</b><span>Unsold</span></div>
       </div>
-      {closeAt && !closed && <div className="card mut" style={{ marginBottom: 12 }}>The auction closes on <b>{new Date(closeAt * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>.</div>}
       <div className={'stage' + (closed || !cur ? ' idle' : '')}>
         {closed ? (
           <>
             <Logo size={72} />
-            <h2>The auction is closed</h2>
-            <p className="mut" style={{ maxWidth: 420, margin: '0 auto 16px' }}>Go to the Tournament page to view the fixtures and results.</p>
-            <button className="pri big" onClick={goTournament}>Go to Tournament ›</button>
-            {admin && <p className="hint" style={{ marginTop: 16 }}>Admin: change or clear the closing date under Admin → Bid rules to reopen it.</p>}
+            <h2>The auction has ended</h2>
+            <p className="mut" style={{ maxWidth: 420, margin: '0 auto 16px' }}>Closed on <b>{new Date(closedAt * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}</b>. Go to the Tournament page to view the fixtures and results</p>
+            <div className="row" style={{ justifyContent: 'center' }}>
+              <button className="pri big" onClick={goTournament}>Go to Tournament ›</button>
+              {admin && <button className="big" onClick={() => ask('Reopen the auction? Bidding and selling become possible again.').then(y => y && act({ type: 'reopenAuction' }))}><I c={LockOpen} s={18} /> Reopen auction</button>}
+            </div>
           </>
         ) : !cur ? (
           <>
             <Logo size={72} />
             <h2>Waiting for the next player</h2>
-            {admin && <button className="pri big" onClick={() => act({ type: 'start' })}><I c={Shuffle} s={18} /> Draw random player</button>}
+            {admin && (
+              <>
+                <button className="pri big" onClick={() => act({ type: 'start' })}><I c={Shuffle} s={18} /> Draw random player</button>
+                <CallPlayer s={s} act={act} />
+                <div className="endrow"><button className="bad" onClick={() => ask('End the auction now? Bidding and selling stop for everyone, and the date and time are shown on this page. You can reopen it from here.').then(y => y && act({ type: 'endAuction' }))}><I c={Flag} /> End auction</button></div>
+              </>
+            )}
           </>
         ) : (
           <>
@@ -423,11 +429,30 @@ function JumpBid({ s, cur, act }) {
   )
 }
 
+// the auctioneer calls a chosen player to the block: type to narrow the list, pick, call
+function CallPlayer({ s, act }) {
+  const [q, setQ] = useState(''), [id, setId] = useState('')
+  const can = s.players.filter(p => p.status === 'pool' || (p.status === 'unsold' && !isOut(p))).sort((a, b) => a.name.localeCompare(b.name))
+  const list = can.filter(p => (p.name + ' ' + Object.values(p.info).join(' ')).toLowerCase().includes(q.toLowerCase()))
+  const pick = list.find(p => p.id === id) || (q && list.length === 1 ? list[0] : null)
+  if (!can.length) return null
+  return (
+    <div className="callrow">
+      <label className="search"><I c={Search} /><input placeholder="Find a player" aria-label="Find a player to call" value={q} onChange={e => { setQ(e.target.value); setId('') }} /></label>
+      <select value={pick?.id || ''} onChange={e => setId(e.target.value)} aria-label="Player to call">
+        <option value="">{list.length ? `Choose a player (${list.length})` : 'No player matches'}</option>
+        {list.map(p => <option key={p.id} value={p.id}>{p.name}{p.status === 'unsold' ? ' (unsold once)' : ''}</option>)}
+      </select>
+      <button disabled={!pick} onClick={async () => { if (await act({ type: 'start', player: pick.id })) { setQ(''); setId('') } }}><I c={Megaphone} /> Call player</button>
+    </div>
+  )
+}
+
 function UnsoldRow({ p, s, act, label }) {
   const [team, setTeam] = useState(''), [price, setPrice] = useState(s.settings.base)
   return (
     <div className="card">
-      {label ? <b>{label}</b> : <div className="pcard"><PlayerMark p={p} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>}
+      {label ? <b>{label}</b> : <div className="pcard"><PlayerMark p={p} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div>{isOut(p) && <span className="tag unsold">Unsold twice</span>}</div>}
       <div className="mut" style={{ marginTop: 8 }}>= {inr(price)}</div>
       <div className="row" style={{ marginTop: 12 }}>
         <select value={team} onChange={e => setTeam(e.target.value)}>
@@ -445,10 +470,11 @@ function UnsoldList({ s, act, admin }) {
   if (!list.length) return null
   return (
     <>
-      <h3>Unsold players ({list.length}){admin && <button style={{ marginLeft: 12 }} onClick={() => act({ type: 'repool' })}>Send all back to pool</button>}</h3>
+      <h3>Unsold players ({list.length}){admin && list.some(p => !isOut(p)) && <button style={{ marginLeft: 12 }} onClick={() => act({ type: 'repool' })}>Send back to pool</button>}</h3>
+      {list.some(isOut) && <p className="hint">A player who goes unsold twice stays here and does not return to the auction</p>}
       <div className="grid">
         {list.map(p => admin ? <UnsoldRow key={p.id} p={p} s={s} act={act} /> :
-          <div key={p.id} className="card pcard"><PlayerMark p={p} cls="sm" /><div><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>)}
+          <div key={p.id} className="card pcard"><PlayerMark p={p} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div>{isOut(p) && <span className="tag unsold">Unsold twice</span>}</div>)}
       </div>
     </>
   )
@@ -478,14 +504,14 @@ function Players({ s, admin, act, col, goAuction, token }) {
               <div className="pcard">
                 <PlayerMark p={p} cls="sm" />
                 <div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div>
-                <span className={'tag ' + p.status}>{p.status}</span>
+                <span className={'tag ' + p.status}>{isOut(p) && p.status === 'unsold' ? 'Unsold twice' : p.status[0].toUpperCase() + p.status.slice(1)}</span>
               </div>
               <div className="tags" style={{ justifyContent: 'flex-start' }}>{Object.entries(p.info).slice(3).map(([k, v]) => <span key={k} className="pill"><b>{k}:</b> {v}</span>)}</div>
               {t && <div className="soldto"><b>{t.name}</b> · {inr(p.price)}</div>}
               {p.bids > 0 && <div style={{ marginTop: 8 }}><button onClick={() => setHist(p.id)}>Bid history ({p.bids})</button></div>}
               {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
-                  {p.status !== 'sold' && <button onClick={async () => { if (await act({ type: 'start', player: p.id })) goAuction() }}>Put on block</button>}
+                  {p.status !== 'sold' && !isOut(p) && <button onClick={async () => { if (await act({ type: 'start', player: p.id })) goAuction() }}>Put on block</button>}
                   <button className="bad" onClick={() => ask('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')).then(y => y && act({ type: 'delPlayer', player: p.id }))}><I c={Trash2} /> Delete</button>
                 </div>
               )}
@@ -1052,8 +1078,7 @@ function Admin({ s, act, token, toast, logout }) {
     try { await post('/api/event/delete', { token, pass }); logout() } catch (x) { toast({ ok: false, m: x.message }) }
   }
   const [csv, setCsv] = useState(''), [name, setName] = useState(''), [link, setLink] = useState(() => { try { return localStorage.svlSheet || '' } catch { return '' } })
-  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState(''),
-    [closeAt, setCloseAt] = useState(() => { const c = s.settings.closeAt; if (!c) return ''; const d = new Date(c * 1000 - new Date(c * 1000).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16) })
+  const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState('')
   const num = v => (v === '' ? null : +v)
   const upload = async e => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return
@@ -1094,12 +1119,6 @@ function Admin({ s, act, token, toast, logout }) {
           </div>
         ))}
         <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
-        <div className="sect" style={{ marginTop: 16 }}>Auction closing date</div>
-        <p className="hint">After this date and time the auction is closed for everyone and the Auction page sends visitors to the Tournament page. Leave it empty for no closing date.</p>
-        <div className="row">
-          <input type="datetime-local" value={closeAt} onChange={e => setCloseAt(e.target.value)} />
-          <button className="pri" onClick={() => act({ type: 'settings', closeAt: closeAt ? Math.floor(new Date(closeAt).getTime() / 1000) : '' })}>{closeAt ? 'Save closing date' : 'Save (no closing date)'}</button>
-        </div>
       </div>
       <h3>Teams, purses &amp; logins</h3>
       <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>

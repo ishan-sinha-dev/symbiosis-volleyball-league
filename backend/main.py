@@ -183,6 +183,9 @@ for _m in META:
     _st.setdefault("tournament", tn.new())  # states saved before the tournament feature existed
     _st.setdefault("bids", {})  # player id -> [[team id, amount, time], ...] kept after the player leaves the block
     tn.upgrade(_st["tournament"])
+    _old = _st["settings"].pop("closeAt", None)  # the closing date of earlier versions: one that had passed means the auction is closed
+    if _old and _old <= time.time():
+        _st["settings"].setdefault("closedAt", _old)
     EVENTS[_m["id"]] = _st
 S = _Cur()
 check_storage()
@@ -355,13 +358,16 @@ def fail(m):
     raise HTTPException(400, m)
 
 
-# once the admin's closing date has passed, nothing in the auction itself can change (the admin can move the date to reopen it)
+# once the admin has ended the auction, nothing in the auction itself can change (the admin can reopen it from the Auction page)
 AUCTION = {"bid", "start", "sold", "unsold", "undo", "assign", "release", "repool"}
+UNSOLD_LIMIT = 2  # a player who goes unsold this many times stays unsold and never returns to the block
 
 
 def auction_closed():
-    c = S["settings"].get("closeAt")
-    return bool(c) and time.time() >= c
+    return bool(S["settings"].get("closedAt"))
+
+
+def is_out(p): return p.get("unsold", 0) >= UNSOLD_LIMIT
 
 
 def act(role, me, b):
@@ -369,7 +375,21 @@ def act(role, me, b):
     if not admin:
         fail("View only: the admin records all bids")
     if t in AUCTION and auction_closed():
-        fail("The auction is closed. Change the closing date under Admin to reopen it")
+        fail("The auction has ended. Reopen it from the Auction page to continue")
+    if t == "endAuction":  # the admin's button on the Auction page; the date and time are recorded and shown to everyone
+        if auction_closed():
+            fail("The auction has already ended")
+        if cur:
+            fail("A player is on the block; sell, mark unsold or return the player to the pool first")
+        S["settings"]["closedAt"] = int(time.time())
+        note("The auction has ended")
+        return "Auction ended"
+    if t == "reopenAuction":
+        if not auction_closed():
+            fail("The auction is not closed")
+        S["settings"]["closedAt"] = None
+        note("The auction was reopened")
+        return "Auction reopened"
     if t == "bid":
         if not cur:
             fail("No player on the block")
@@ -406,6 +426,10 @@ def act(role, me, b):
         p = player(b["player"]) if b.get("player") else (secrets.choice(pool) if pool else None)
         if not p:
             fail("No players left in pool")
+        if p["status"] == "sold":
+            fail(f"{p['name']} is already sold")
+        if is_out(p):
+            fail(f"{p['name']} went unsold {UNSOLD_LIMIT} times and does not return to the auction")
         S["current"] = {"player": p["id"], "bid": 0, "team": None, "hist": []}
         note(f"{p['name']} is on the block")
     elif t == "undo":
@@ -428,6 +452,7 @@ def act(role, me, b):
             fail("No player on the block")
         p = player(cur["player"])
         p["status"] = "unsold"
+        p["unsold"] = p.get("unsold", 0) + 1  # the second time is final: the player stays in the unsold list
         keep_bids(cur)
         S["current"] = None
         note(f"UNSOLD: {p['name']}")
@@ -460,10 +485,13 @@ def act(role, me, b):
         tm["purse"] += p["price"]
         p.update(status="pool", team=None, price=0)
         note(f"{p['name']} released back to pool")
-    elif t == "repool":
-        for p in S["players"]:
-            if p["status"] == "unsold":
-                p["status"] = "pool"
+    elif t == "repool":  # players who went unsold twice stay where they are
+        back = [p for p in S["players"] if p["status"] == "unsold" and not is_out(p)]
+        if not back:
+            fail("No unsold player can return to the pool")
+        for p in back:
+            p["status"] = "pool"
+        return f"{len(back)} unsold player{'s' if len(back) != 1 else ''} moved back to the pool"
     elif t == "import":
         msg = import_sheet(b["url"]) if b.get("url") else import_xlsx(b["xlsx"]) if b.get("xlsx") else import_csv(b.get("csv", ""))
         note(msg)
@@ -557,8 +585,6 @@ def act(role, me, b):
             s["maxSquad"] = int(b["maxSquad"])
         if b.get("tiers"):
             s["tiers"] = b["tiers"]
-        if "closeAt" in b:  # seconds since 1970 (the browser turns the admin's local date and time into this); empty = no closing date
-            s["closeAt"] = int(b["closeAt"]) if b["closeAt"] else None
         if b.get("admin"):
             S["admin"] = b["admin"]
     elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "moveFirst", "setBye", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "livePause", "liveStop", "setScores"):
@@ -634,8 +660,10 @@ def act(role, me, b):
     elif t == "resetAll":
         for p in S["players"]:
             p.update(status="pool", team=None, price=0)
+            p.pop("unsold", None)
         for tm in S["teams"]:
             tm["purse"] = PURSE
+        S["settings"]["closedAt"] = None
         S["current"], S["log"], S["bids"] = None, [], {}
     else:
         fail("Unknown action")
@@ -816,7 +844,7 @@ HIST, REDO = _PerEvent(), _PerEvent()  # [(label, snapshot)], newest last; kept 
 KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
 LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
-          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "removeAllTeams": "remove all teams", "settings": "settings change", "resetAll": "auction reset",
+          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "removeAllTeams": "remove all teams", "endAuction": "end of the auction", "reopenAuction": "reopening the auction", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "moveFirst": "matches moved to another day", "setBye": "bye", "liveEndSet": "set score", "setScores": "set scores"}

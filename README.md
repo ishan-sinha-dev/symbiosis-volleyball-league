@@ -41,7 +41,9 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | Jump bids | Take the bid straight to any amount the normal steps would reach |
 | Purses and squad limits | Every team starts with ₹20 Lakh; a bid can never exceed the purse left |
 | Bid history | Every bid on every player, with the winning bid marked |
-| Closing date | The server refuses bidding and selling after the date the admin sets |
+| End auction | The admin ends the auction from the Auction page; the date and time are shown and bidding and selling stop |
+| Call a player | The auctioneer picks any player to put on the block, or draws one at random |
+| Unsold twice | A player who goes unsold twice stays unsold and never returns to the block |
 | Standings | Live points table with editable scoring and tie-breakers |
 | Fixtures | One-click single round robin (28 matches in 7 rounds for 8 teams) |
 | Playoffs | IPL style, two semi-finals and a Final, or a straight Final, drawn as a live qualifier graph |
@@ -180,13 +182,15 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Jump bid.** Under the team buttons, pick a team and type an amount to take the bid straight there. The amount must be one the normal bid steps would reach (for example from ₹1 Lakh: 1.35, 1.70, 2.05 ... Lakh); otherwise the nearest valid step is shown. It counts as one bid in the history.
 - **Compact team buttons.** The bid buttons on the stage show just the team logo and name. The purse left is in the tooltip and in the team boxes below.
 - **Selling.** Tap a team to bid, then **Sold** or **Unsold**. Alternatively, **Sell directly** gives a player to a team for any agreed amount. The admin can undo the last bid or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
-- **Unsold list.** The admin can assign any unsold player to a team later, or return them all to the pool.
+- **Calling a player.** While nobody is on the block, the auctioneer can **Draw random player** or use **Call player**: type part of a name, position or other detail, choose the player and call them straight to the block. Players already sold or unsold twice are not offered.
+- **Unsold list.** The admin can assign any unsold player to a team later, or send them back to the pool.
+- **Unsold twice.** A player who goes unsold a second time is marked "Unsold twice" and stays in the unsold list for good: they are skipped by the random draw, cannot be called or put on the block, and are left out when unsold players are sent back to the pool. The admin can still assign them directly to a team. Returning a player to the pool without a decision does not count.
 - **Highest bid, male and female.** Two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a Live tag) and changes with every bid. Gender comes from the sheet's Gender column.
 - **Bid history.** The stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list for everyone, with the winning bid marked. Up to 100 bids per player are kept; undo removes a bid from the list; a reset or removing the player clears it.
-- **Closing date.** The admin sets a date and time under Admin → Bid rules (empty means no closing date), in the admin's own local time. Everyone sees "The auction closes on ..." until then. Afterwards:
-  - The Auction page shows "The auction is closed" with a **Go to Tournament** button.
-  - The server refuses bidding, drawing, selling, assigning and releasing. Purses, squads, highest bids and the log stay visible.
-  - The admin can still manage players, teams and the tournament. Moving the date forward or clearing it reopens the auction.
+- **Ending the auction.** While nobody is on the block, the admin presses **End auction** on the Auction page and confirms.
+  - Everyone then sees "The auction has ended" with the date and time it was closed, and a **Go to Tournament** button.
+  - The server refuses bidding, drawing, calling, selling, assigning and releasing. Purses, squads, highest bids and the log stay visible.
+  - The admin can still manage players, teams and the tournament, and can press **Reopen auction** on the same page. Ending the auction can also be undone.
 - **Celebration.** A full-screen Sold / Unsold overlay with confetti on every connected device.
 - **Team boxes.** Each team's captain, purse left, amount spent and every player bought with the price paid.
 - **Live log.** A running list of what happened. The admin can clear it.
