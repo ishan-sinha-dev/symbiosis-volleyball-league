@@ -8,9 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # project root: saved data and web/ live there, this file is in backend/
 FILE = os.path.join(ROOT, "state.json")
-SB_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")  # set SUPABASE_URL + SUPABASE_SERVICE_KEY to keep the auction in Supabase instead of state.json
-SB_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
-DB_URL = os.environ.get("DATABASE_URL", "").strip()  # a Postgres connection string (Neon): when set, the auction is kept there and Supabase is not used
+DB_URL = os.environ.get("DATABASE_URL", "").strip()  # the Neon (Postgres) connection string: when set, the auction is kept there instead of state.json
 TEAMS = [("Black Huskers", "Jesline Pinto"), ("SETPOINT", "Karmanya Singh"), ("Sets on the Beach", "Harshit Gajjar"),
          ("Spike Syndicates", "Sanika Tambe"), ("Symbi Spikers", "Sai Tawade"), ("V Pookie", "Naveen Ladha"),
          ("Volley Rogers", "Vishakha"), ("Aces", "Ishan Sinha")]
@@ -26,8 +24,8 @@ def fresh():
             "teams": [{"id": slug(n), "name": n, "captain": c, "purse": PURSE} for n, c in TEAMS]}
 
 
-def _remote(): return bool(DB_URL or SB_URL)       # saved in a database (Neon or Supabase) rather than a local file
-def _kind(): return "neon" if DB_URL else "supabase" if SB_URL else "file"
+def _remote(): return bool(DB_URL)       # saved in the database rather than a local file
+def _kind(): return "neon" if DB_URL else "file"
 
 
 _PG, _PG_LOCK = None, threading.Lock()
@@ -69,53 +67,20 @@ def _pg(sql, **params):
 
 
 def _db_get(row):  # -> the saved data of one row, or None
-    if DB_URL:
-        rows = _pg("select data from auction_state where id = :id", id=row)
-        return rows[0][0] if rows else None
-    rows = _sb("GET", f"?id=eq.{row}&select=data")
-    return rows[0]["data"] if rows else None
+    rows = _pg("select data from auction_state where id = :id", id=row)
+    return rows[0][0] if rows else None
 
 
 def _db_put(row, data):
-    if DB_URL:
-        _pg("insert into auction_state (id, data, updated_at) values (:id, cast(:data as jsonb), now()) "
-            "on conflict (id) do update set data = excluded.data, updated_at = now()", id=row, data=json.dumps(data))
-    else:
-        _sb("POST", "?on_conflict=id", [{"id": row, "data": data}], prefer="resolution=merge-duplicates")
+    _pg("insert into auction_state (id, data, updated_at) values (:id, cast(:data as jsonb), now()) "
+        "on conflict (id) do update set data = excluded.data, updated_at = now()", id=row, data=json.dumps(data))
 
 
 def _db_del(row):
-    if DB_URL:
-        _pg("delete from auction_state where id = :id", id=row)
-    else:
-        _sb("DELETE", f"?id=eq.{row}")
+    _pg("delete from auction_state where id = :id", id=row)
 
 
-def _adopt_supabase():
-    """Moving from Supabase to Neon: on the first start with both configured and Neon still empty, every saved row is copied across once."""
-    if not (DB_URL and SB_URL) or _pg("select 1 from auction_state limit 1"):
-        return 0
-    rows = _sb("GET", "?select=id,data&order=id")
-    for r in rows:
-        _db_put(r["id"], r["data"])
-    print(f"Copied {len(rows)} saved rows from Supabase to Neon")
-    return len(rows)
-
-
-def _sb(method, query="", body=None, prefer=None):
-    import urllib.request
-    req = urllib.request.Request(f"{SB_URL}/rest/v1/auction_state{query}", method=method, data=body and json.dumps(body).encode(),
-                                 headers={"apikey": SB_KEY, "Authorization": f"Bearer {SB_KEY}", "Content-Type": "application/json", **({"Prefer": prefer} if prefer else {})})
-    import urllib.error
-    try:
-        with urllib.request.urlopen(req, timeout=15) as r:
-            raw = r.read()
-    except urllib.error.HTTPError as e:  # show Supabase's own explanation (missing table, wrong key, ...)
-        raise RuntimeError(f"Supabase HTTP {e.code} for {req.full_url}: {e.read().decode(errors='replace')[:300]}") from None
-    return json.loads(raw) if raw else None
-
-
-# ---- events (SVL 26, SVL 27, ...): each one is a complete, separate auction + tournament saved in its own row (Supabase) or file ----
+# ---- events (SVL 26, SVL 27, ...): each one is a complete, separate auction + tournament saved in its own database row or file ----
 CTX = contextvars.ContextVar("event", default=None)  # the event the current request is about (tokens carry it)
 META = []    # [{"id", "name", "row"}] in creation order; row 1 is the original single-event state, so nothing saved earlier is lost
 EVENTS = {}  # event id -> state
@@ -156,7 +121,7 @@ def _row():
     return next((m["row"] for m in META if m["id"] == _cur_id()), 1) if isinstance(S, _Cur) else 1
 
 
-# Supabase writes go through one background writer, so a bid or a sale never waits for the database:
+# Database writes go through one background writer, so a bid or a sale never waits for the database:
 # the screens update first and the save follows a moment later. Only the newest state of each row is written.
 _PENDING = {}                      # row -> copy of the newest state still to be written
 _SAVING = threading.Condition()
@@ -232,17 +197,15 @@ def save_meta():
 def check_storage():
     """Refuse to start on a setup that would silently lose data."""
     if _remote():
-        try:  # reads can succeed with the wrong Supabase key (row-level security just hides everything); only a write proves saving works
+        try:  # only a write proves that saving works
             _db_put(1, _real())
         except Exception as e:
-            if DB_URL:
-                raise RuntimeError(f"Neon can be reached but NOT written: {e}. Check that DATABASE_URL is the full connection string from the Neon dashboard.") from None
-            raise RuntimeError(f"Supabase can be read but NOT written: {e}. Use the service_role (secret) key in SUPABASE_SERVICE_KEY, not the anon/publishable key.") from None
+            raise RuntimeError(f"The database can be reached but NOT written: {e}. Check that DATABASE_URL is the full connection string from the Neon dashboard.") from None
     elif os.environ.get("RENDER"):
-        seen = {k: ("empty" if not v.strip() else f"set, {len(v)} chars") for k, v in os.environ.items() if "SUPA" in k.upper() or "SERVICE_KEY" in k.upper() or "DATABASE" in k.upper()}
+        seen = {k: ("empty" if not v.strip() else f"set, {len(v)} chars") for k, v in os.environ.items() if "DATABASE" in k.upper()}
         raise RuntimeError("Running on Render without a database: data would be lost on every restart. "
                            f"Variables Render passed that look related (names only): {seen or 'none'}. "
-                           "Add DATABASE_URL (the Neon connection string), or SUPABASE_URL and SUPABASE_SERVICE_KEY, exactly as written, no quotes or spaces, under this service's Environment tab.")
+                           "Add DATABASE_URL (the Neon connection string) exactly as written, no quotes or spaces, under this service's Environment tab.")
 
 
 class _Cur(collections.abc.MutableMapping):
@@ -255,7 +218,6 @@ class _Cur(collections.abc.MutableMapping):
     def __len__(self): return len(self.real())
 
 
-_adopt_supabase()
 META[:] = load_meta() or [{"id": "svl26", "name": "SVL 26", "row": 1}]
 for _m in META:
     _st = load(_m["row"]) or fresh()

@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Neon is the only database:** with the data moved, Supabase support, its settings and its set-up script are removed from the code.
 - **Neon storage:** the saved data can live in Neon (Postgres): set `DATABASE_URL` and the server creates its table, copies everything across from Supabase once if that is still configured, and from then on uses only Neon. Logins and the admin password move with the data. Supabase remains supported.
 - **Phone layout:** the logo and league name share one header row; team cards show Left, Spent and Players as rows so long amounts no longer break mid-word; the standings keep Diff and Pts on screen and Player of the match shows rank, player and awards, with no sideways scrolling.
 - **Purses lock when the auction ends:** after End auction nobody, the admin included, can edit a purse, delete a sold player or remove all players while any is sold, until the auction is reopened.

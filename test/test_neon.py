@@ -1,4 +1,4 @@
-"""Neon (Postgres) storage with a fake connection, and the one-time move from Supabase: python test/test_neon.py"""
+"""Neon (Postgres) storage with a fake connection: python test/test_neon.py"""
 import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))  # find main.py in backend/
 import json, tempfile, time
 import main
@@ -32,7 +32,7 @@ neon, cons = {}, []
 def connect():
     cons.append(FakePg(neon)); return cons[-1]
 main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")
-main.DB_URL, main.SB_URL, main._pg_connect, main._PG = "postgresql://user:secret@ep-test.neon.tech/neondb?sslmode=require", "", connect, None
+main.DB_URL, main._pg_connect, main._PG = "postgresql://user:secret@ep-test.neon.tech/neondb?sslmode=require", connect, None
 
 ok("with DATABASE_URL set, storage is Neon", main._kind() == "neon" and main._remote())
 ok("an empty database starts fresh", main.load() is None and main.load_meta() is None and cons[0].calls[0] == "create")
@@ -68,22 +68,6 @@ ok("an action is saved in the background", any(p["name"] == "Via Api" for p in n
 main._write(7, {"x": 1}, "", wait=True); main._erase(7, "")
 ok("deleting an event removes its row", 7 not in neon)
 
-# moving from Supabase: both configured and Neon still empty -> every row is copied once
-supa = {0: {"events": [{"id": "svl26", "name": "SVL 26", "row": 1}, {"id": "svl27", "name": "SVL 27", "row": 2}]}, 1: {"players": ["old league"]}, 2: {"players": []}}
-asked = []
-def fake_sb(method, query="", body=None, prefer=None):
-    asked.append((method, query))
-    assert method == "GET", "Supabase must only be read during the move"
-    return [{"id": k, "data": v} for k, v in sorted(supa.items())]
-neon.clear(); main._PG = None
-main.SB_URL, main._sb = "https://x.supabase.co", fake_sb
-ok("all rows are copied from Supabase", main._adopt_supabase() == 3 and neon == supa)
-ok("the event list and each event read back from Neon", main.load_meta() == supa[0]["events"] and main.load(1) == supa[1] and main.load(2) == supa[2])
-neon[1] = {"players": ["changed in Neon"]}; asked.clear()
-ok("once Neon has data, Supabase is never read again", main._adopt_supabase() == 0 and asked == [] and neon[1] == {"players": ["changed in Neon"]})
-main.S = main.fresh(); main.save()
-ok("and later saves go to Neon only", asked == [] and "teams" in neon[1])
-
 # the connection string from the Neon dashboard is read correctly (no network: the driver's connect is replaced)
 import pg8000.native
 seen = {}
@@ -98,6 +82,5 @@ ok("user, password, host and database are taken from the address", (seen["user"]
 ok("the connection is encrypted and has a time limit", seen["ssl_context"] is not None and seen["ssl_context"].check_hostname and seen["timeout"] == 15)
 pg8000.native.Connection = real_cls
 main.DB_URL = ""
-ok("without DATABASE_URL the app is back on Supabase", main._kind() == "supabase")
-main.SB_URL = ""
+ok("without DATABASE_URL the app saves to a local file", main._kind() == "file" and not main._remote())
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")
