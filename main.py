@@ -544,7 +544,7 @@ def act(role, me, b):
 
 
 app = FastAPI()
-# the page can be hosted elsewhere (e.g. Netlify): list its address(es), comma separated, in CORS_ORIGINS
+# the page can be hosted elsewhere (e.g. Vercel): list its address(es), comma separated, in CORS_ORIGINS
 _clean = lambda o: re.sub(r"[^!-~]", "", o).strip("\"'").rstrip("/").lower()  # drops spaces, newlines, invisible characters, quotes, a trailing slash
 _origins = [c if c == "*" or c.startswith(("http://", "https://")) else "https://" + c for c in (_clean(o) for o in os.environ.get("CORS_ORIGINS", "").split(",")) if c]  # a missing https:// is added  # "*" allows any page (safe here: logins use tokens, not cookies)
 if _origins:

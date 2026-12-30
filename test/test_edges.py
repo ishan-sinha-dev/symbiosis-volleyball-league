@@ -1,4 +1,5 @@
-"""Edge-case tests: python test_edges.py (isolated temp state, no server needed)"""
+"""Edge-case tests: python test/test_edges.py (isolated temp state, no server needed)"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
 import os, tempfile, json
 import main
 main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")

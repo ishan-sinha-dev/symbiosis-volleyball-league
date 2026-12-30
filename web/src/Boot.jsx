@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-export const API = import.meta.env.VITE_API || ''  // empty = same server; set to the Render address when the page is hosted elsewhere (Netlify)
+export const API = import.meta.env.VITE_API || ''  // empty = same server; set to the Render address when the page is hosted elsewhere (Vercel)
 
 // The bouncing volleyball, used for every loading moment in the app
 export function Ball({ size = 96, bounce = true }) {

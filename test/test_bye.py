@@ -1,4 +1,5 @@
-"""Bye: python test_bye.py (isolated temp state)"""
+"""Bye: python test/test_bye.py (isolated temp state)"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
 import os, tempfile
 import main
 main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")

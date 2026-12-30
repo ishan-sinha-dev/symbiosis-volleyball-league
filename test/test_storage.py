@@ -1,4 +1,5 @@
-"""Supabase storage path with a fake backend: python test_storage.py"""
+"""Supabase storage path with a fake backend: python test/test_storage.py"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
 import json, main
 
 db = {}

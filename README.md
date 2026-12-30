@@ -10,14 +10,13 @@ The admin runs the auction and the tournament from one screen. The team captains
 
 ```
 Visitor's browser ──► Vercel   (the web page: always on, opens instantly)
-                         (Cloudflare Pages or Netlify work the same way)
         │
         └──────────► Render    (the server: auction + tournament logic, live feed)
                          │
                          └───► Supabase  (the saved data)
 ```
 
-- **Vercel** (the page host) only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen. Any free static host works; the steps for Vercel, Cloudflare Pages and Netlify are under [Deploy](#3-the-web-page-optional-but-recommended).
+- **Vercel** (the page host) only serves the page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen. The steps are under [Deploy](#3-the-web-page-optional-but-recommended).
 - **Render** runs the server. It can also serve the page itself, so a separate page host is optional.
 - **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
 
@@ -170,13 +169,11 @@ Render's free service sleeps after about 15 minutes with no visitors, and the fi
 
 ### 3. The web page (optional but recommended)
 
-Without a separate page host, a visitor to a sleeping Render server first sees Render's own loading screen. With one, the page opens instantly and shows the volleyball while the server wakes. All three options below are free, build the same `web` folder, and need the same environment variable, `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash). It is built into the page, so after changing it, redeploy.
+Without a separate page host, a visitor to a sleeping Render server first sees Render's own loading screen. With one, the page opens instantly and shows the volleyball while the server wakes. Vercel is free, builds the `web` folder, and needs one environment variable, `VITE_API` = your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash). It is built into the page, so after changing it, redeploy.
 
 | Host | Settings |
 |---|---|
 | **Vercel** (the one in use; Hobby plan, personal use) | Add New → Project, Framework **Vite**, Root Directory `web` (build `npm run build`, output `dist`), variable `VITE_API`. |
-| **Cloudflare Pages** (no usage credits to run out) | Workers & Pages → Create → Pages → Connect to Git. Build command `cd web && npm install && npm run build`, output directory `web/dist`, variable `VITE_API`. |
-| **Netlify** | New site from Git; `netlify.toml` sets the build. Add `VITE_API` under Site configuration → Environment variables (leave "Contains secret values" unticked). Note: when a team runs out of Netlify credits, production deploys pause and the live page stays on its last build. |
 
 Then in Render set `CORS_ORIGINS` to the page host's address (several addresses separated by commas) and save. Share the page host's address; the spectator link is `https://<page-host>/#watch`. Without `VITE_API` the page talks to the server it was loaded from, so opening the Render address itself always shows the newest version.
 
@@ -193,20 +190,20 @@ Then in Render set `CORS_ORIGINS` to the page host's address (several addresses 
 All tests run without a server and use a temporary state, so they never touch real data.
 
 ```bash
-python test_main.py        # smoke test of the auction flow
-python test_edges.py       # permissions, purses, increments, imports, logos, spectator
-python test_tournament.py  # fixtures, points, knockouts, schedule, moves, swaps, numbering
-python test_undo.py        # undo / redo, clear log
-python test_bids.py        # bid history
-python test_teams.py       # add / remove teams
-python test_formats.py     # playoff formats and the live table
-python test_close.py       # auction closing date
-python test_live.py        # live scoring, pause, typed set scores
-python test_bye.py         # bye (win without set points)
-python test_postpone.py    # push unplayed matches to the next day
-python test_events.py      # separate events: data, logins, undo, live updates, saving
-python test_storage.py     # Supabase storage with a fake backend, startup safety checks
-python test_cors.py        # lets a page hosted elsewhere (Netlify, Cloudflare, Vercel) call the server
+python test/test_main.py       # smoke test of the auction flow
+python test/test_edges.py      # permissions, purses, increments, imports, logos, spectator
+python test/test_tournament.py # fixtures, points, knockouts, schedule, moves, swaps, numbering
+python test/test_undo.py       # undo / redo, clear log
+python test/test_bids.py       # bid history
+python test/test_teams.py      # add / remove teams
+python test/test_formats.py    # playoff formats and the live table
+python test/test_close.py      # auction closing date
+python test/test_live.py       # live scoring, pause, typed set scores
+python test/test_bye.py        # bye (win without set points)
+python test/test_postpone.py   # push unplayed matches to the next day
+python test/test_events.py     # separate events: data, logins, undo, live updates, saving
+python test/test_storage.py    # Supabase storage with a fake backend, startup safety checks
+python test/test_cors.py       # lets a page hosted elsewhere (Vercel) call the server
 ```
 
 ## Project layout
@@ -216,14 +213,13 @@ main.py            FastAPI app: logins, auction rules, import, live feed, undo, 
 tournament.py      Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
 requirements.txt   Python dependencies
 render.yaml        Render service definition
-netlify.toml       Netlify build for the web page (other hosts use the settings in the table above)
 supabase.sql       One-time database table
 web/src/App.jsx    React UI: login, auction, players, teams, tournament, admin
 web/src/Boot.jsx   Start-up check and the bouncing-volleyball loaders
 web/src/style.css  Styling
 web/public/        League logo and default team logos
 web/dist/          Built frontend (committed so Render needs no Node build)
-test_*.py          Tests (see above)
+test/              Tests (see above)
 CHANGELOG.md       What was built, in order
 LICENSE            All rights reserved
 ```

@@ -1,4 +1,5 @@
-"""Tournament tests: python test_tournament.py (isolated temp state)"""
+"""Tournament tests: python test/test_tournament.py (isolated temp state)"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
 import itertools, os, tempfile
 import main, tournament as tn
 main.FILE = os.path.join(tempfile.mkdtemp(), "s.json")

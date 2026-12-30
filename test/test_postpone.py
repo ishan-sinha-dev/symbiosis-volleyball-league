@@ -1,4 +1,5 @@
-"""Push unplayed matches to the next day: python test_postpone.py"""
+"""Push unplayed matches to the next day: python test/test_postpone.py"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
 import tournament as tn
 fails = []
 def ok(label, cond):
