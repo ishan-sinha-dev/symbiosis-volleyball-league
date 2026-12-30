@@ -1138,7 +1138,7 @@ function Admin({ s, act, token, toast, logout }) {
             <div className="tfield tpurse"><span className="tlabel">Purse</span><span className="num">₹{t.purse.toLocaleString('en-IN')}</span>
               {s.settings.closedAt ? <span className="icon mut" title="The auction has ended, so purses are locked"><I c={Lock} /></span> : <button className="icon" onClick={() => edit(t, 'purse')} aria-label={'Edit the purse of ' + t.name}><I c={Pencil} /></button>}</div>
             <div className="tacts">
-              <label className="btnlike">Upload logo<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
+              <label className="btnlike">{t.logo ? 'Change logo' : 'Upload logo'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
               {t.logo && t.logo.startsWith('/api/') && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>Remove logo</button>}
               <button className="bad" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove team</button>
             </div>
