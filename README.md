@@ -68,18 +68,17 @@ Each feature is described in detail in the [User guide](#user-guide).
 **Backend**
 
 - Python 3.12, FastAPI, Uvicorn
-- Tournament logic as pure functions in `tournament.py`
+- Tournament logic as pure functions in `backend/tournament.py`
 - `openpyxl` for Excel imports
 
 **Data**
 
-- Supabase in production
-- A local JSON file (`state.json`) in development
+- Supabase
 
 **Infrastructure**
 
 - Frontend: Vercel
-- Backend: Render (`render.yaml` blueprint)
+- Backend: Render
 
 ## Architecture
 
@@ -99,123 +98,25 @@ Visitor's browser ──► Vercel   (the web page: always on, opens instantly)
 
 ```
 symbiosis-volleyball-league/
-├── main.py               # FastAPI app: logins, auction rules, import, live feed, undo, bid history, storage
-├── tournament.py         # Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
+├── backend/
+│   ├── main.py           # FastAPI app: logins, auction rules, import, live feed, undo, bid history, storage
+│   └── tournament.py     # Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
+├── database/
+│   └── supabase.sql      # One-time database table
+├── test/                 # Automated tests
+├── web/
+│   ├── public/           # League logo and default team logos
+│   ├── dist/             # Built frontend (committed so Render needs no Node build)
+│   └── src/
+│       ├── App.jsx       # React UI: login, auction, players, teams, tournament, admin
+│       ├── Boot.jsx      # Start-up check and the bouncing-volleyball loaders
+│       ├── main.jsx      # Entry point
+│       └── style.css     # Styling
 ├── requirements.txt      # Python dependencies
 ├── render.yaml           # Render service definition
-├── supabase.sql          # One-time database table
 ├── CHANGELOG.md          # What was built, in order
-├── LICENSE               # All rights reserved
-├── test/                 # Tests (see Testing)
-└── web/
-    ├── public/           # League logo and default team logos
-    ├── dist/             # Built frontend (committed so Render needs no Node build)
-    └── src/
-        ├── App.jsx       # React UI: login, auction, players, teams, tournament, admin
-        ├── Boot.jsx      # Start-up check and the bouncing-volleyball loaders
-        ├── main.jsx      # Entry point
-        └── style.css     # Styling
+└── LICENSE               # All rights reserved
 ```
-
-## Getting Started
-
-### Prerequisites
-
-- Python 3.10+ and Node.js 18+
-
-### Setup
-
-```bash
-# 1. Clone
-git clone https://github.com/ishan-sinha-dev/symbiosis-volleyball-league.git
-cd symbiosis-volleyball-league
-
-# 2. Install Python dependencies
-pip install -r requirements.txt
-
-# 3. Build the web page
-cd web && npm install && npm run build && cd ..
-
-# 4. Start the server
-python -m uvicorn main:app --host 0.0.0.0 --port 8000
-```
-
-Open http://localhost:8000. Other devices on the same Wi-Fi can use `http://<your-pc-ip>:8000`.
-
-### Local development notes
-
-- Without Supabase settings, the app saves to `state.json` in the project folder. Delete it to start a completely fresh auction.
-- While working on the frontend, run `npm run dev` inside `web`. It proxies `/api` to port 8000.
-- `players.csv` and `state.json` are git-ignored because they hold personal data.
-
-## Importing players
-
-Download the registration Google Sheet as Excel (`.xlsx`) or CSV, then use **Admin → Import players**. Three sources are supported:
-
-1. **Google Sheet link.** Paste the link and press Import. The sheet must be shared as "Anyone with the link".
-2. **Excel or CSV file.** Upload it. For a workbook, the raw form-responses sheet is picked automatically.
-3. **CSV text.** Paste it directly.
-
-The importer cleans the data as it goes:
-
-- Section headings and duplicates are skipped, and batches and experience are tidied.
-- Private columns (email, phone, PRN, photo link text) are never stored.
-- Players already in the auction are never added twice, so you can import again at any time to pick up late registrations.
-- For a CSV, the first column with "name" in its header is used as the player name.
-
-You can also save the sheet as `players.csv` in the project folder. It loads automatically on first start when there are no players.
-
-### Player photos
-
-Photos come from the Drive links in the registration sheet. Keep Google Drive sharing set to **Anyone with the link (Viewer)** on both the sheet and the form's photo upload folder (named like "... (File responses)"). Otherwise players show their initials.
-
-## Deployment
-
-### 1. Supabase (data)
-
-1. Create a project.
-2. Open **SQL Editor** and run `supabase.sql`.
-3. From **Project Settings → API**, copy the **Project URL** and the **service_role (secret)** key.
-
-Never use the anon/publishable key, and never commit the secret key.
-
-### 2. Render (server)
-
-Choose **New → Blueprint** from this GitHub repository (it reads `render.yaml`), then set these environment variables:
-
-| Variable | Value | Required |
-|---|---|---|
-| `SUPABASE_URL` | Project address, e.g. `https://abcdxyz.supabase.co` | Always |
-| `SUPABASE_SERVICE_KEY` | The service_role secret key | Always |
-| `ADMIN_PASSWORD` | Your admin password | Always |
-| `CORS_ORIGINS` | Address of the page host, e.g. `https://symbiosis-volleyball-league.vercel.app` | Only with a separate page host |
-
-Notes:
-
-- **`CORS_ORIGINS` format.** Capitals, quotes, spaces and a trailing slash are ignored, and a missing `https://` is added. Separate several addresses with commas (list every page host you use). `*` allows any page.
-- **Built frontend.** `web/dist` is committed, so Render needs no Node build. After changing the frontend, run `npm run build` in `web` and commit `web/dist`.
-- **Sleeping.** Render's free service sleeps after about 15 minutes with no visitors, and the first request after that can take about a minute. To keep it awake during an event, a free uptime monitor can open `https://<render-site>/api/health` every 5 minutes.
-
-### 3. Vercel (web page, optional but recommended)
-
-Without a separate page host, a visitor to a sleeping Render server first sees Render's own loading screen. With one, the page opens instantly and shows the volleyball while the server wakes.
-
-1. In Vercel, choose **Add New → Project**.
-2. Set Framework to **Vite** and Root Directory to `web` (build command `npm run build`, output directory `dist`).
-3. Add the environment variable `VITE_API` with your Render address, e.g. `https://symbiosis-volleyball-league.onrender.com` (no trailing slash).
-4. In Render, set `CORS_ORIGINS` to the Vercel address and save.
-
-`VITE_API` is built into the page, so redeploy after changing it. Without `VITE_API`, the page talks to the server it was loaded from, so opening the Render address itself always shows the newest version.
-
-Share the Vercel address with users. The spectator link is `https://<page-host>/#watch`.
-
-## Troubleshooting
-
-| Symptom | What to check |
-|---|---|
-| Stuck on the volleyball | Open `https://<render-site>/api/health`. If it answers, the server is fine and the cause is `CORS_ORIGINS` (the `cors` list shows exactly which addresses the server accepts) or `VITE_API` (wrong, missing, or not redeployed). |
-| Data disappears after the site sleeps | `/api/health` shows `"storage": "supabase"` when saving works, and the last save error otherwise. |
-| The app refuses to start | The reason is in the Render logs. It happens when the app runs on Render without `SUPABASE_URL`, or when Supabase can be read but not written. The second case almost always means the anon/publishable key was used instead of the service_role key. |
 
 ## API Reference
 
@@ -239,37 +140,11 @@ Share the Vercel address with users. The spectator link is `https://<page-host>/
 | Sessions | Admin logins get a random 128-bit token issued by the server |
 | Admin password | Set through the `ADMIN_PASSWORD` environment variable, never committed |
 | Database key | The Supabase service_role key stays on the server and never reaches the browser |
-| Personal data | Email, phone, PRN and similar columns are dropped on import; `players.csv` and `state.json` are git-ignored |
+| Personal data | Email, phone, PRN and similar columns are dropped on import and never stored |
 | Cross-origin requests | Only the page hosts listed in `CORS_ORIGINS` may call the server |
 | Sheet import | Only the sheet id is taken from a Google Sheets link; arbitrary URLs are never fetched |
 | Uploads | Team logos must be images within a size limit |
 | Data safety | On Render the server refuses to start without working Supabase storage, so data is never silently lost |
-
-## Testing
-
-All tests run without a server and use temporary state, so they never touch real data. Run them from the project root:
-
-```bash
-python test/test_main.py
-```
-
-| Test file | Covers |
-|---|---|
-| `test/test_main.py` | Smoke test of the auction flow |
-| `test/test_edges.py` | Permissions, purses, increments, imports, logos, spectator |
-| `test/test_tournament.py` | Fixtures, points, knockouts, schedule, moves, swaps, numbering |
-| `test/test_undo.py` | Undo / redo, clear log |
-| `test/test_bids.py` | Bid history |
-| `test/test_jump.py` | Jump bids |
-| `test/test_teams.py` | Add / remove teams |
-| `test/test_formats.py` | Playoff formats and the live table |
-| `test/test_close.py` | Auction closing date |
-| `test/test_live.py` | Live scoring, pause, typed set scores |
-| `test/test_bye.py` | Bye (win without set points) |
-| `test/test_postpone.py` | Push unplayed matches to the next day |
-| `test/test_events.py` | Separate events: data, logins, undo, live updates, saving |
-| `test/test_storage.py` | Supabase storage with a fake backend, startup safety checks |
-| `test/test_cors.py` | Lets a page hosted elsewhere (Vercel) call the server |
 
 ## User guide
 
@@ -281,7 +156,7 @@ The first screen lists the events (for example SVL 26 and SVL 27). Each event is
 - **New event (admin).** On the first screen, enter a name (for example `SVL 27`) and the admin password. The new event starts empty: no players, bids, results or schedule, and full purses. You can keep the same teams, captains and logos, or start with no teams and add them under Admin → Teams.
 - **Existing data.** Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
 - **Spectator links.** `https://<your-site>/#watch` opens the first event and `https://<your-site>/#watch/svl27` opens another (the id is the event name in lower case without spaces).
-- **Isolation.** Live updates, undo and saving never mix events. In Supabase the events use rows of the same table (no new SQL); on your computer each event has its own `state.<n>.json` and the list is in `events.json`.
+- **Isolation.** Live updates, undo and saving never mix events.
 
 ### Roles and login
 
@@ -321,6 +196,25 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Players tab.** Searchable cards filtered by pool / sold / unsold, with every sheet column shown except private ones.
 - **Photos** from the Drive links in the sheet, with initials as a fallback (see [Player photos](#player-photos)).
 - **Admin tools.** Delete any player (a sale is refunded), remove all players, or add one player.
+
+### Importing players
+
+Download the registration Google Sheet as Excel (`.xlsx`) or CSV, then use **Admin → Import players**. Three sources are supported:
+
+1. **Google Sheet link.** Paste the link and press Import. The sheet must be shared as "Anyone with the link".
+2. **Excel or CSV file.** Upload it. For a workbook, the raw form-responses sheet is picked automatically.
+3. **CSV text.** Paste it directly.
+
+The importer cleans the data as it goes:
+
+- Section headings and duplicates are skipped, and batches and experience are tidied.
+- Private columns (email, phone, PRN, photo link text) are never stored.
+- Players already in the auction are never added twice, so you can import again at any time to pick up late registrations.
+- For a CSV, the first column with "name" in its header is used as the player name.
+
+#### Player photos
+
+Photos come from the Drive links in the registration sheet. Keep Google Drive sharing set to **Anyone with the link (Viewer)** on both the sheet and the form's photo upload folder (named like "... (File responses)"). Otherwise players show their initials.
 
 ### Tournament
 

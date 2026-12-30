@@ -6,7 +6,8 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
-FILE = os.path.join(os.path.dirname(__file__), "state.json")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # project root: saved data and web/ live there, this file is in backend/
+FILE = os.path.join(ROOT, "state.json")
 SB_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")  # set SUPABASE_URL + SUPABASE_SERVICE_KEY to keep the auction in Supabase instead of state.json
 SB_KEY = os.environ.get("SUPABASE_SERVICE_KEY", "")
 TEAMS = [("Black Huskers", "Jesline Pinto"), ("SETPOINT", "Karmanya Singh"), ("Sets on the Beach", "Harshit Gajjar"),
@@ -237,7 +238,7 @@ def import_sheet(url):
     return import_xlsx(body, raw=True)
 
 
-DEFAULT_LOGOS = os.path.join(os.path.dirname(__file__), "web", "dist", "teams")
+DEFAULT_LOGOS = os.path.join(ROOT, "web", "dist", "teams")
 
 
 def logo_of(t):  # the admin's upload wins; otherwise a default logo shipped in web/public/teams/<team id>.webp
@@ -727,14 +728,14 @@ def do(b: dict):
     return {"msg": msg} if msg else {}
 
 
-SEED = os.path.join(os.path.dirname(__file__), "players.csv")  # drop the sheet's CSV here; loaded once when no players exist
+SEED = os.path.join(ROOT, "players.csv")  # drop the sheet's CSV here; loaded once when no players exist
 if not S["players"] and os.path.exists(SEED):
     import_csv(open(SEED, encoding="utf-8-sig").read())
     save()
 
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():  # browsers ask for this path by default, whatever the <link rel=icon> says
-    return FileResponse(os.path.join(os.path.dirname(__file__), "web", "dist", "logo.webp"), media_type="image/webp")
+    return FileResponse(os.path.join(ROOT, "web", "dist", "logo.webp"), media_type="image/webp")
 
 
 @app.exception_handler(404)
@@ -746,6 +747,6 @@ def not_found(req, exc):
                         "<a href='/' style='color:#ffb703'>Back to the auction</a></body>", 404)
 
 
-DIST = os.path.join(os.path.dirname(__file__), "web", "dist")
+DIST = os.path.join(ROOT, "web", "dist")
 if os.path.isdir(DIST):
     app.mount("/", StaticFiles(directory=DIST, html=True))

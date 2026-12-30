@@ -1,5 +1,5 @@
 """Playoff format tests: python test/test_formats.py"""
-import os, sys; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # find main.py one folder up
+import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "backend"))  # find main.py in backend/
 import tournament as tn
 fails = []
 def ok(label, cond):
