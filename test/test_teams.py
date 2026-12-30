@@ -34,4 +34,25 @@ A(type="genFixtures")
 ok("locked once fixtures exist", A(type="removeTeam", id="aces").status_code >= 400 and A(type="addTeam", name="Late", captain="L").status_code >= 400 and n() == 8)
 A(type="resetTournament")
 ok("unlocked after reset", A(type="removeTeam", id="aces").status_code == 200 and n() == 7)
+
+# remove all teams at once: bought players return to the pool, captains' logins stop, and Undo brings the teams back
+S = main.S
+A(type="addPlayer", name="Solo"); pid = S["players"][-1]["id"]; first = S["teams"][0]["id"]
+cap2 = c.post("/api/enter", json={"team": first}).json()["token"]
+A(type="assign", player=pid, team=first, price=20000)
+ok("a captain cannot remove all teams", A(cap2, type="removeAllTeams").status_code == 400 and n() == 7)
+A(type="start", player=S["players"][0]["id"]) if S["players"][0]["status"] == "pool" else None
+A(type="genFixtures")
+ok("blocked while fixtures exist", A(type="removeAllTeams").status_code == 400 and n() == 7)
+A(type="resetTournament"); A(type="addPlayer", name="Block"); A(type="start", player=S["players"][-1]["id"])
+ok("blocked while a player is on the block", A(type="removeAllTeams").status_code == 400 and n() == 7)
+A(type="withdraw")
+r = A(type="removeAllTeams")
+ok("all teams removed", r.status_code == 200 and n() == 0 and "7" in r.json()["msg"])
+ok("bought players are back in the pool", all(p["team"] is None and p["status"] == "pool" and p["price"] == 0 for p in S["players"]))
+ok("captain logins stop, the admin stays in", A(cap2, type="bid").status_code == 401 and A(type="addPlayer", name="Still Admin").status_code == 200)
+ok("nothing left to remove", A(type="removeAllTeams").status_code == 400)
+ok("a team can be added again", A(type="addTeam", name="Fresh Start", captain="Cap").status_code == 200 and n() == 1)
+A(type="undoLast"); A(type="undoLast"); A(type="undoLast")
+ok("undo brings the teams and the sale back", n() == 7 and main.player(pid)["team"] == first)
 print("ALL PASSED" if not fails else f"{len(fails)} FAILED")

@@ -17,7 +17,7 @@ const OK = { setPotm: 'Player of the match saved', clearLog: 'Live log cleared',
   assign: 'Player added to team', release: 'Player released and refunded', repool: 'Unsold players moved back to pool', import: 'Players imported', addPlayer: 'Player added',
   delPlayer: 'Player deleted', clearPlayers: 'All players removed', team: 'Team updated', settings: 'Settings saved', resetAll: 'Auction reset' }
 let openDialog = () => {}
-const ask = (msg, input) => new Promise(res => openDialog({ msg, input, res }))   // ask('Sure?') -> true/false ; ask('Name', 'x') -> string | null
+const ask = (msg, input, type) => new Promise(res => openDialog({ msg, input, type, res }))   // ask('Sure?') -> true/false ; ask('Name', 'x') -> string | null ; ask('Password', '', 'password') hides what is typed
 const COLORS = ['#e63946', '#f77f00', '#2a9d8f', '#8e44ad', '#1d7ee0', '#e84393', '#6ab04c', '#c9a227']
 const initials = n => n.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase()
 const hue = n => `hsl(${[...n].reduce((a, c) => a * 31 + c.charCodeAt(0), 7) % 360} 55% 42%)`
@@ -60,7 +60,7 @@ function Dialog() {
     <div className="overlay" style={{ background: 'rgba(4,7,15,.7)', cursor: 'default' }} onClick={() => done(d.input === undefined ? false : null)}>
       <form className="card" style={{ maxWidth: 420, width: '90%', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); done(d.input === undefined ? true : v) }}>
         <b>{d.msg}</b>
-        {d.input !== undefined && <input value={v} onChange={e => setV(e.target.value)} autoFocus />}
+        {d.input !== undefined && <input type={d.type || 'text'} value={v} onChange={e => setV(e.target.value)} autoFocus />}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" onClick={() => done(d.input === undefined ? false : null)}>Cancel</button>
           <button className="pri" autoFocus={d.input === undefined}>OK</button>
@@ -180,7 +180,9 @@ export default function App() {
     if (!auth) return
     const es = new EventSource(API + '/api/events?token=' + auth.token)
     es.onmessage = e => {
-      const d = JSON.parse(e.data), l = d.log[d.log.length - 1]
+      const d = JSON.parse(e.data)
+      if (d.deleted) { es.close(); logout(); return }  // the admin deleted this event
+      const l = d.log[d.log.length - 1]
       if (l && lastLog.current !== null && d.logCount > lastLog.current && /^(SOLD|UNSOLD)/.test(l.m)) setFlash(l.m)  // only a NEW entry, never an old one brought back by undo
       lastLog.current = d.logCount
       setS(d)
@@ -202,7 +204,7 @@ export default function App() {
   const act = async b => { let shown = false; const t = setTimeout(() => { shown = true; setBusy(n => n + 1) }, 400); try { const d = await post('/api/act', { token: auth.token, ...b }); if (d.msg || OK[b.type]) setToast({ ok: true, m: d.msg || OK[b.type] }); return true } catch (x) { setToast({ ok: false, m: x.message }); return false } finally { clearTimeout(t); if (shown) setBusy(n => n - 1) } }
   const me = s.teams.find(t => t.id === auth.id)
   const col = id => COLORS[Math.max(0, s.teams.findIndex(t => t.id === id)) % COLORS.length]
-  const P = { s, act, admin, me, col, token: auth.token, goTournament: () => { setTab('tournament'); window.scrollTo(0, 0) } }
+  const P = { s, act, admin, me, col, token: auth.token, toast: setToast, logout, goTournament: () => { setTab('tournament'); window.scrollTo(0, 0) } }
   const goAuction = () => { setTab('auction'); window.scrollTo(0, 0) }
   const tabs = ['auction', 'players', 'teams', 'tournament', ...(admin ? ['admin'] : [])]
   const sold = flash && /^SOLD/.test(flash) && flash.match(/^SOLD: (.+) to (.+) for (.+)$/)
@@ -1043,7 +1045,12 @@ function Bracket({ T, Name, admin, act, tm, s }) {
   )
 }
 
-function Admin({ s, act }) {
+function Admin({ s, act, token, toast, logout }) {
+  const delEvent = async () => {
+    const pass = await ask(`Delete ${s.event.name} for good? Its players, bids, purses, results and schedule are removed and cannot be brought back. Enter the admin password to confirm.`, '', 'password')
+    if (!pass) return
+    try { await post('/api/event/delete', { token, pass }); logout() } catch (x) { toast({ ok: false, m: x.message }) }
+  }
   const [csv, setCsv] = useState(''), [name, setName] = useState(''), [link, setLink] = useState(() => { try { return localStorage.svlSheet || '' } catch { return '' } })
   const [tiers, setTiers] = useState(s.settings.tiers.map(t => [...t])), [tn, setTn] = useState(''), [tc, setTc] = useState(''),
     [closeAt, setCloseAt] = useState(() => { const c = s.settings.closeAt; if (!c) return ''; const d = new Date(c * 1000 - new Date(c * 1000).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16) })
@@ -1108,6 +1115,7 @@ function Admin({ s, act }) {
           </tr>
         ))}
       </tbody></table>
+        {!s.teams.length && <p className="mut">No teams yet. Add the first one below</p>}
         <div className="fgrid one" style={{ marginTop: 12 }}>
           <Fld label="Add a team"><span className="inline"><input placeholder="Team name" value={tn} onChange={e => setTn(e.target.value)} />
             <input placeholder="Captain" value={tc} onChange={e => setTc(e.target.value)} />
@@ -1118,6 +1126,12 @@ function Admin({ s, act }) {
       <h3>Danger zone</h3>
       <button className="bad" style={{ marginRight: 12 }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
       <button className="bad" onClick={() => ask('Reset ALL sales and purses?').then(y => y && act({ type: 'resetAll' }))}>Reset auction</button>
+      <button className="bad" style={{ marginLeft: 12 }} disabled={!s.teams.length} onClick={() => ask(`Remove ALL ${s.teams.length} teams? Every bought player goes back to the pool and the captains' logins stop working.`).then(y => y && act({ type: 'removeAllTeams' }))}>Remove all teams</button>
+      <div className="sect">This event</div>
+      <p className="hint">Renaming changes only the name shown. Logins and spectator links keep working.</p>
+      <button style={{ marginBottom: 16 }} onClick={async () => { const v = await ask('New name for this event', s.event.name); v && v !== s.event.name && act({ type: 'renameEvent', name: v }) }}><I c={Pencil} /> Rename {s.event.name}</button>
+      <p className="hint">Removes {s.event.name} completely, for everybody. Other events are not touched. This cannot be undone, not even with Undo.</p>
+      <button className="bad" onClick={delEvent}><I c={Trash2} /> Delete {s.event.name}</button>
     </>
   )
 }

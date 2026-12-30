@@ -5,6 +5,7 @@ import json, main
 db = {}
 def fake(method, query="", body=None, prefer=None):
     if method == "GET": return [{"data": db[1]}] if 1 in db else []
+    if method == "DELETE": db.pop(int(query.split("eq.")[1]), None); return
     for row in body: db[row["id"]] = json.loads(json.dumps(row["data"]))  # upsert
 main.SB_URL, main._sb = "https://x.supabase.co", fake
 
@@ -69,4 +70,11 @@ url = next(t["logo"] for t in main.view(False)["teams"] if t["id"] == "aces")
 assert url.startswith("/api/logo/") and "base64" not in json.dumps(main.view(False)["teams"])
 r = c.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG"
 assert c.get("/api/logo/nope/aces").status_code == 404
-print("background save + logo ok")
+
+# deleting an event removes its row from the database too, and a save still queued for that row is never written afterwards
+main.SB_URL, main._sb = "https://x.supabase.co", slow
+main._write(5, {"players": ["old"]}, "", wait=True); assert 5 in db
+main._write(5, {"players": ["queued"]}, "", wait=False)        # still on its way when the delete arrives
+main._erase(5, ""); main.flush(); assert 5 not in db and 5 not in main._PENDING
+main.SB_URL = ""
+print("background save + logo + delete ok")

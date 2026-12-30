@@ -124,6 +124,7 @@ symbiosis-volleyball-league/
 |---|---|---|---|
 | GET | `/api/event-list` | None | List the events shown on the first screen |
 | POST | `/api/event/new` | Admin password | Start a new, empty event |
+| POST | `/api/event/delete` | Token + admin password | Delete an event for good |
 | GET | `/api/teams` | None | List the teams for the login page |
 | POST | `/api/login` | Username + password | Admin login; returns a token |
 | POST | `/api/enter` | None | Captain or spectator entry; returns a view-only token |
@@ -271,6 +272,9 @@ Every match has a date and time, grouped by day for everyone.
 - **Rules.** Edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log.** Empties the live log only; sales, purses and results are untouched.
 - **Reset.** Reset the auction or reset the tournament, each behind a confirmation.
+- **Remove all teams.** Clears the team list in one step: every bought player returns to the pool and the captains' logins stop working. It needs the tournament to be reset first and no player on the block, and it can be undone.
+- **Rename event.** Changes only the name shown; logins and spectator links keep working.
+- **Delete event.** Removes the event for good (players, bids, purses, results and schedule) after the admin password is entered again. Everybody watching it returns to the first screen. The last remaining event cannot be deleted, and this cannot be undone.
 - **Storage warning.** A red bar appears for the admin if saving to the database fails.
 
 ### Loading screens

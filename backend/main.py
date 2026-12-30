@@ -139,6 +139,16 @@ def save(wait=True):
     _write(_row(), _real(), _file(_row()), wait)
 
 
+def _erase(row, path):  # remove a deleted event's saved data for good
+    if SB_URL:
+        flush()  # nothing queued for that row may be written after it is gone
+        with _SAVING:
+            _PENDING.pop(row, None)
+        _sb("DELETE", f"?id=eq.{row}")
+    elif os.path.exists(path):
+        os.remove(path)
+
+
 def save_meta():
     _write(0, {"events": META} if SB_URL else META, _meta_file())
 
@@ -491,6 +501,31 @@ def act(role, me, b):
             if lg and not (lg.startswith("data:image/") and len(lg) < 400_000):
                 fail("Logo must be a small image")
             tm["logo"] = lg
+    elif t == "renameEvent":  # only the name shown changes; the event's id stays, so logins and spectator links keep working
+        name = " ".join(str(b.get("name") or "").split())[:40]
+        if not slug(name):
+            fail("Give the event a name")
+        m = next(x for x in META if x["id"] == _cur_id())
+        if any(x is not m and (x["name"].lower() == name.lower() or x["id"] == slug(name)) for x in META):
+            fail("Another event already has that name")
+        m["name"] = name
+        save_meta()
+        return f"Event renamed to {name}"
+    elif t == "removeAllTeams":  # start the team list again; every bought player goes back to the pool
+        if S["tournament"]["matches"]:
+            fail("Reset the tournament (Tournament → Format) before removing the teams")
+        if cur:
+            fail("A player is on the block; sell, mark unsold or return the player to the pool first")
+        if not S["teams"]:
+            fail("There are no teams to remove")
+        n = len(S["teams"])
+        for p in S["players"]:
+            if p["team"]:
+                p.update(status="pool", team=None, price=0)
+        S["tokens"] = {k: v for k, v in S["tokens"].items() if not v.get("id")}  # captains' logins go with their teams
+        S["teams"].clear()
+        note(f"All {n} teams removed")
+        return f"Removed {n} teams"
     elif t in ("addTeam", "removeTeam"):  # fixtures are built from the team list, so the admin resets the tournament first
         if S["tournament"]["matches"]:
             fail("Reset the tournament (Tournament → Format) before adding or removing a team")
@@ -678,6 +713,33 @@ def event_new(b: dict):
     return {"id": eid, "name": name}
 
 
+@app.post("/api/event/delete")  # the admin of an event removes it for good: its players, bids, results and schedule
+def event_delete(b: dict):
+    a = who(b.get("token"))
+    if a["role"] != "admin":
+        fail("Admin only")
+    if b.get("pass") != S["admin"]:
+        raise HTTPException(401, "Wrong admin password")
+    with LOCK:
+        if len(META) < 2:
+            fail("This is the only event, so it cannot be deleted. Reset the auction and the tournament instead.")
+        eid = _cur_id()
+        m = next(x for x in META if x["id"] == eid)
+        try:
+            _erase(m["row"], _file(m["row"]))
+        except Exception as e:  # nothing was removed from the list, so the event is still whole
+            raise HTTPException(502, f"Could not delete the saved data: {str(e)[:200]}")
+        META.remove(m)
+        del EVENTS[eid]
+        HIST.d.pop(eid, None)
+        REDO.d.pop(eid, None)
+        save_meta()
+        for c in [c for c in clients if c[2] == eid]:  # everybody watching it goes back to the first screen
+            _send(c[0], json.dumps({"deleted": True}))
+            clients.discard(c)
+    return {"deleted": eid, "name": m["name"]}
+
+
 @app.post("/api/login")  # admin only
 def login(b: dict):
     use(b.get("event"))
@@ -754,14 +816,14 @@ HIST, REDO = _PerEvent(), _PerEvent()  # [(label, snapshot)], newest last; kept 
 KEEP = ("tokens", "admin")  # logins and the admin password are never rolled back
 LABELS = {"bid": "bid", "start": "player put on the block", "sold": "sale", "unsold": "unsold mark", "undo": "bid undo", "withdraw": "player returned to pool",
           "release": "release", "repool": "unsold players back to pool", "import": "player import", "addPlayer": "added player", "delPlayer": "deleted player",
-          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "settings": "settings change", "resetAll": "auction reset",
+          "clearPlayers": "remove all players", "assign": "player assignment", "team": "team edit", "addTeam": "add team", "removeTeam": "remove team", "removeAllTeams": "remove all teams", "settings": "settings change", "resetAll": "auction reset",
           "genFixtures": "fixtures", "setResult": "match result", "clearResult": "cleared result", "tournamentSettings": "scoring rules",
           "resetTournament": "tournament reset", "clearLog": "cleared live log", "setPotm": "player of the match", "setSchedule": "schedule change", "autoSchedule": "auto schedule", "shiftSchedule": "match move",
           "swapSchedule": "match swap", "pullForward": "matches pulled forward", "postponeDay": "matches pushed to the next day", "moveFirst": "matches moved to another day", "setBye": "bye", "liveEndSet": "set score", "setScores": "set scores"}
 
 
 # live point-by-point scoring: kept in memory only (no undo step, no database write per point). The finished match is saved with its result.
-QUIET = {"livePoint", "liveSetPoints", "liveUndoSet", "livePause", "liveStop"}
+QUIET = {"livePoint", "liveSetPoints", "liveUndoSet", "livePause", "liveStop", "renameEvent"}  # not saved as event state and not undoable
 
 
 def snap():
