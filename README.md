@@ -15,7 +15,7 @@
 ![Frontend](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)
 ![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=black)
 
-[Live Demo](https://symbiosis-volleyball-league.vercel.app) · [Report Bug](https://github.com/ishan-sinha-dev/symbiosis-volleyball-league/issues)
+[LIVE](https://symbiosis-volleyball-league.vercel.app) · [Report Bug](https://github.com/ishan-sinha-dev/symbiosis-volleyball-league/issues)
 
 </div>
 
