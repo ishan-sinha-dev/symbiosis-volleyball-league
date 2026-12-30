@@ -36,7 +36,7 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | Feature | Details |
 |---|---|
 | Multiple events | Each event is a complete, separate league: players, bids, purses, teams, fixtures, results and undo history |
-| Live auction | Bids recorded by the admin and shown on every device, with a full-screen SOLD / UNSOLD celebration |
+| Live auction | Bids recorded by the admin and shown on every device at once, with a full-screen Sold / Unsold celebration |
 | Tiered bid steps | +₹20,000 below ₹1 Lakh, +₹35,000 up to ₹3 Lakh, +₹50,000 above; all editable |
 | Jump bids | Take the bid straight to any amount the normal steps would reach |
 | Purses and squad limits | Every team starts with ₹20 Lakh; a bid can never exceed the purse left |
@@ -62,7 +62,7 @@ Each feature is described in detail in the [User guide](#user-guide).
 **Frontend**
 
 - React 19, built with Vite 7
-- Custom CSS (no UI framework)
+- Custom CSS (no UI framework), Geist Sans and Geist Mono, Lucide line icons
 - Live view over Server-Sent Events, with automatic reconnect
 
 **Backend**
@@ -152,7 +152,7 @@ symbiosis-volleyball-league/
 
 The first screen lists the events (for example SVL 26 and SVL 27). Each event is a complete, separate league: its own players, bids, purses, teams, fixtures, results, schedule, Player of the Match and undo history. Pick one to continue to its login.
 
-- **Ongoing event.** The newest event glows with an "ONGOING" tag so everybody knows where to click; it calms down when the mouse is over it. Older events are plain.
+- **Ongoing event.** The newest event has a gold border and an "Ongoing" tag with a live dot, so everybody knows where to click. Older events are plain.
 - **New event (admin).** On the first screen, enter a name (for example `SVL 27`) and the admin password. The new event starts empty: no players, bids, results or schedule, and full purses. You can keep the same teams, captains and logos, or start with no teams and add them under Admin → Teams.
 - **Existing data.** Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
 - **Spectator links.** `https://<your-site>/#watch` opens the first event and `https://<your-site>/#watch/svl27` opens another (the id is the event name in lower case without spaces).
@@ -178,15 +178,15 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Tiered bid steps.** Starting price ₹20,000; +₹20,000 below ₹1 Lakh, +₹35,000 from ₹1 Lakh to ₹3 Lakh, +₹50,000 from ₹3 Lakh. Base price, steps and limits are editable.
 - **Jump bid.** Under the team buttons, pick a team and type an amount to take the bid straight there. The amount must be one the normal bid steps would reach (for example from ₹1 Lakh: 1.35, 1.70, 2.05 ... Lakh); otherwise the nearest valid step is shown. It counts as one bid in the history.
 - **Compact team buttons.** The bid buttons on the stage show just the team logo and name. The purse left is in the tooltip and in the team boxes below.
-- **Selling.** Tap a team to bid, then **SOLD** or **UNSOLD**. Alternatively, **Sell directly** gives a player to a team for any agreed amount. The admin can undo the last bid or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
+- **Selling.** Tap a team to bid, then **Sold** or **Unsold**. Alternatively, **Sell directly** gives a player to a team for any agreed amount. The admin can undo the last bid or send the player back to the pool. Putting a player on the block from the Players tab jumps straight to the Auction tab.
 - **Unsold list.** The admin can assign any unsold player to a team later, or return them all to the pool.
-- **Highest bid, male and female.** Two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a LIVE tag) and changes with every bid. Gender comes from the sheet's Gender column.
+- **Highest bid, male and female.** Two live cards show the most expensive male and female player so far. When the player on the block passes the record, the card switches to the live bid (with a Live tag) and changes with every bid. Gender comes from the sheet's Gender column.
 - **Bid history.** The stage lists every bid on the player as it happens (team, amount, newest first). After the player is sold or goes unsold, their card in the Players tab has a **Bid history** button that opens the full list for everyone, with the winning bid marked. Up to 100 bids per player are kept; undo removes a bid from the list; a reset or removing the player clears it.
 - **Closing date.** The admin sets a date and time under Admin → Bid rules (empty means no closing date), in the admin's own local time. Everyone sees "The auction closes on ..." until then. Afterwards:
   - The Auction page shows "The auction is closed" with a **Go to Tournament** button.
   - The server refuses bidding, drawing, selling, assigning and releasing. Purses, squads, highest bids and the log stay visible.
   - The admin can still manage players, teams and the tournament. Moving the date forward or clearing it reopens the auction.
-- **Celebration.** A full-screen SOLD / UNSOLD overlay with confetti on every connected device.
+- **Celebration.** A full-screen Sold / Unsold overlay with confetti on every connected device.
 - **Team boxes.** Each team's captain, purse left, amount spent and every player bought with the price paid.
 - **Live log.** A running list of what happened. The admin can clear it.
 
@@ -235,13 +235,13 @@ The **Tournament** tab is visible to everyone and editable only by the admin.
 
 #### Scoring a match
 
-- **Live set scoring.** On any match card (Fixtures & results, including dated knockouts) the admin presses **Start live scoring**, then **+1** for each point and **End set** when a set is over. Everyone sees a pulsing **LIVE** tag, the points of the set in play, the finished sets and the sets won so far, updating at once. When a team has won enough sets, the result is saved automatically with every set score kept on the card.
+- **Live set scoring.** On any match card (Fixtures & results, including dated knockouts) the admin presses **Start live scoring**, then **+1** for each point and **End set** when a set is over. Everyone sees a **Live** tag with a pulsing dot, the points of the set in play, the finished sets and the sets won so far, updating at once. When a team has won enough sets, the result is saved automatically with every set score kept on the card.
   - **Reopen set** takes back a set closed by mistake, and **Stop** discards the live scoring.
   - Typing a result by hand still works and replaces live scoring.
   - Point-by-point scores are kept in memory only. They are not written to the database or the undo list; the finished result is.
-- **Pause.** A match being scored live has a **⏸ Pause** button (break, rain, injury). Everyone sees **⏸ PAUSED** instead of LIVE, and the scoring buttons are frozen until the admin presses **▶ Resume**. Stop still works while paused.
+- **Pause.** A match being scored live has a **Pause** button (break, rain, injury). Everyone sees **Paused** instead of Live, and the scoring buttons are frozen until the admin presses **Resume**. Stop still works while paused.
 - **Typed scores.** During live scoring, the points of the set in play are boxes the admin can type into (press Enter or tap away) as well as using +1 / −. For a match that was not scored live, or one that has ended and needs correcting, **Enter set scores** on the match card takes the points of every set (for example 15–12, 10–15, 15–9). Sets won and the result are worked out, saved (replacing an earlier result) and shown on the card. The set scores must add up to a finished match.
-- **Saved matches are locked.** Once a match has its result saved, its card (in Fixtures & results and the Schedule, league and knockout) shows "🔒 Saved and locked". The admin presses **Unlock to edit** to reveal the result, set score, Player of the Match, swap and date controls. The card locks again after a change is saved, or with **Lock again**. This protects finished matches from accidental changes; every change can still be undone with Undo.
+- **Saved matches are locked.** Once a match has its result saved, its card (in Fixtures & results and the Schedule, league and knockout) shows "Saved and locked". The admin presses **Unlock to edit** to reveal the result, set score, Player of the Match, swap and date controls. The card locks again after a change is saved, or with **Lock again**. This protects finished matches from accidental changes; every change can still be undone with Undo.
 - **Bye.** On a league match, the admin presses the name of the team that gets a bye (inside the match's controls, behind the lock once saved).
   - That team is given the win without playing. It earns the match-win points only (2 by default) and **no set points**.
   - The other team gets a loss with no set penalty but **−5 points** (the "Losing to a bye" setting under Tournament → Format, editable).
@@ -251,7 +251,7 @@ The **Tournament** tab is visible to everyone and editable only by the admin.
 #### Player of the Match
 
 - **Award.** The admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match. It saves as soon as it is chosen and shows for everyone on the match card, in the schedule and on the qualifier graph.
-- **Leaderboard.** A **⭐ Player of the match** view in the Tournament tab ranks players by awards (🥇🥈🥉, ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
+- **Leaderboard.** A **Player of the match** view in the Tournament tab ranks players by awards (ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
 
 #### Schedule
 
@@ -266,7 +266,7 @@ Every match has a date and time, grouped by day for everyone.
 
 ### Admin tools
 
-- **Undo / redo.** **↶ Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **↷ Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
+- **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
 - **Teams.** Edit team names, captains and purses; add a team with its captain or remove one (its players return to the pool); and upload a team logo. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
 - **Rules.** Edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log.** Empties the live log only; sales, purses and results are untouched.

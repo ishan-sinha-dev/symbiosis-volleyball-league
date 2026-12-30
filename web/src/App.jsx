@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { ArrowLeftRight, CalendarDays, Check, Crown, Gavel, Lock, Menu, Pause, Pencil, Play, Redo2, Search, Shuffle, Star, Trash2, TriangleAlert, Undo2, X } from 'lucide-react'
 import { API, Ball, Loader } from './Boot.jsx'
+
+// one line-icon set, one size and stroke; icons take the colour of the text around them
+const I = ({ c: C, s = 16 }) => <C className="ico" size={s} strokeWidth={1.5} aria-hidden="true" />
 
 // 135000 -> "1 Lakh 35 Thousand" (amounts are shown in words, not digits)
 const inr = n => {
@@ -43,7 +47,7 @@ const Avatar = ({ name, cls = '', size }) => <div className={'avatar ' + cls} st
 function PlayerMark({ p, cls }) {
   const [bad, setBad] = useState(false)
   if (!p.photo || bad) return <Avatar name={p.name} cls={cls} />
-  return <img className={'avatar ' + cls} style={{ objectFit: 'cover', background: '#000' }} alt="" loading="lazy" referrerPolicy="no-referrer"
+  return <img className={'avatar ' + cls} style={{ objectFit: 'cover' }} alt="" loading="lazy" referrerPolicy="no-referrer"
     src={`https://drive.google.com/thumbnail?id=${p.photo}&sz=w400`} onError={() => setBad(true)} />
 }
 
@@ -99,17 +103,17 @@ function Login({ onLogin }) {
       <span className="mut">Choose the event</span>
       {!events && !err && <div className="inlineload"><Ball size={36} /> Loading events…</div>}
       <div className="evlist">
-        {[...(events || [])].reverse().map((e, i) => <button key={e.id} className={i === 0 ? 'ongoing' : ''} onClick={() => setEv(e)}>{i === 0 && <span className="ongoingtag">● ONGOING</span>}<b>{e.name}</b><small className="mut">{e.teams} teams · {e.players} players</small></button>)}
+        {[...(events || [])].reverse().map((e, i) => <button key={e.id} className={i === 0 ? 'ongoing' : ''} onClick={() => setEv(e)}>{i === 0 && <span className="ongoingtag"><i className="dot" />Ongoing</span>}<b>{e.name}</b><small className="mut">{e.teams} teams · {e.players} players</small></button>)}
       </div>
       <button className="choice admin" onClick={() => setMk(o => !o)} style={{ width: '100%' }}>
         <Icon d={ICONS.lock} /><h3>New event</h3><p>Admin only. Starts a fresh event with no players, bids, results or schedule.</p><span className="cta">{mk ? 'Cancel ‹' : 'Create ›'}</span>
       </button>
       {mk && (
-        <form onSubmit={create} style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 340, margin: '0 auto' }}>
+        <form onSubmit={create} style={{ display: 'grid', gap: 12, width: '100%', maxWidth: 340, margin: '0 auto' }}>
           <input placeholder="Event name, e.g. SVL 27" value={f.name} maxLength={40} onChange={e => setF({ ...f, name: e.target.value })} autoFocus />
           <input placeholder="Admin password" type="password" value={f.pass} onChange={e => setF({ ...f, pass: e.target.value })} />
           <label className="check"><input type="checkbox" checked={f.same} onChange={e => setF({ ...f, same: e.target.checked })} />Start with the same teams and captains (purses reset)</label>
-          <button className="pri" disabled={making || !f.name || !f.pass} style={{ padding: '9px 16px', fontSize: 14 }}>{making ? 'Creating…' : 'Create event'}</button>
+          <button className="pri" disabled={making || !f.name || !f.pass} style={{ padding: '8px 16px', fontSize: 14 }}>{making ? 'Creating…' : 'Create event'}</button>
         </form>
       )}
       <span className="err">{err}</span>
@@ -151,10 +155,10 @@ function EventLogin({ ev, back, onLogin }) {
         </button>
       </div>
       {adminOpen && (
-        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 10, width: '100%', maxWidth: 340, margin: '0 auto' }}>
+        <form onSubmit={e => { e.preventDefault(); go('/api/login', { user, pass }) }} style={{ display: 'grid', gap: 12, width: '100%', maxWidth: 340, margin: '0 auto' }}>
           <input placeholder="Username" value={user} onChange={e => setUser(e.target.value)} autoFocus />
           <input placeholder="Password" type="password" value={pass} onChange={e => setPass(e.target.value)} />
-          <button className="pri" style={{ padding: '9px 16px', fontSize: 14 }}>Enter the auction</button>
+          <button className="pri" style={{ padding: '8px 16px', fontSize: 14 }}>Enter the auction</button>
         </form>
       )}
       <span className="err">{err}</span>
@@ -182,8 +186,9 @@ export default function App() {
       setS(d)
     }
     es.onopen = () => setOffline(false)
-    es.onerror = () => { if (es.readyState === 2) logout(); else setOffline(true) }  // the browser retries by itself; show "reconnecting" meanwhile
-    return () => es.close()
+    let leaving = false; const bye = () => { leaving = true }; window.addEventListener('pagehide', bye); window.addEventListener('beforeunload', bye)  // a reload closes the feed too: that is not a logout
+    es.onerror = () => { if (leaving) return; if (es.readyState === 2) logout(); else setOffline(true) }  // the browser retries by itself; show "reconnecting" meanwhile
+    return () => { es.close(); window.removeEventListener('pagehide', bye); window.removeEventListener('beforeunload', bye) }
   }, [auth])
 
   useEffect(() => { document.title = (auth ? tab[0].toUpperCase() + tab.slice(1) + ' · ' : 'Events · ') + (s?.event ? s.event.name + ' · ' : '') + 'Symbiosis Volleyball League' }, [tab, auth, s?.event?.name])
@@ -205,17 +210,17 @@ export default function App() {
   return (
     <>
       <header>
-        <Logo size={40} /><h1>SYMBIOSIS VOLLEYBALL LEAGUE</h1><span className="chip evchip">{s.event.name}</span>
+        <Logo size={40} /><h1>Symbiosis Volleyball League</h1><span className="chip evchip">{s.event.name}</span>
         {admin && s.undo && (
           <>
-            <button className="undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}>↶ Undo<span className="ulabel">{s.undo.label ? ': ' + s.undo.label : ''}</span></button>
-            <button className="undo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}>↷ Redo</button>
+            <button className="undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}><I c={Undo2} /> Undo<span className="ulabel">{s.undo.label || ''}</span></button>
+            <button className="undo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}><I c={Redo2} /> Redo</button>
           </>
         )}
-        <span className="chip">{admin ? '🎙️ Admin' : !me ? '👀 Spectator' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
+        <span className="chip">{admin ? 'Admin' : !me ? 'Spectator' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
         <button onClick={logout}>Logout</button>
       </header>
-      <button className="menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}>☰ {tab[0].toUpperCase() + tab.slice(1)}</button>
+      <button className="menu" aria-label="Menu" aria-expanded={menu} onClick={() => setMenu(m => !m)}><I c={Menu} /> {tab[0].toUpperCase() + tab.slice(1)}</button>
       <nav className={menu ? 'open' : ''}>{tabs.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => { setTab(t); setMenu(false) }}>{t[0].toUpperCase() + t.slice(1)}</button>)}</nav>
       <main>
         {tab === 'auction' && <Auction {...P} />}
@@ -227,15 +232,15 @@ export default function App() {
       <Dialog />
       {(busy > 0 || offline) && <div className="loadpill" role="status"><Ball size={26} />{offline ? 'Reconnecting…' : 'Working…'}</div>}
       {admin && s.storage && (s.storage.error || (s.storage.kind === 'file' && !/^(localhost|127\.)/.test(location.hostname))) && (
-        <div className="storebar">⚠ {s.storage.error ? `Data is NOT being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect Supabase (see the README).'}</div>
+        <div className="storebar"><I c={TriangleAlert} /> {s.storage.error ? `Data is not being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect Supabase (see the README).'}</div>
       )}
-      {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}>{toast.ok ? '✓ ' : '⚠ '}{toast.m}</div>}
+      {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}><I c={toast.ok ? Check : TriangleAlert} /> {toast.m}</div>}
       {flash && (
         <div className={'overlay' + (sold ? '' : ' un')} onClick={() => setFlash(null)}>
           {sold && <Confetti color={col(s.teams.find(t => t.name === sold[2])?.id)} />}
           <div className="box">
-            {sold ? <><h1>SOLD!</h1><p><b>{sold[1]}</b></p><p>to {s.teams.find(t => t.name === sold[2]) && <TeamMark t={s.teams.find(t => t.name === sold[2])} size={64} />}</p><p><b style={{ color: 'var(--acc)' }}>{sold[2]}</b></p><p style={{ fontSize: 60, fontWeight: 900 }}>{fmtLog(sold[3])}</p></>
-              : <><h1>UNSOLD</h1><p>{flash.replace('UNSOLD: ', '')}</p></>}
+            {sold ? <><h1>Sold</h1><p><b>{sold[1]}</b></p><p>to {s.teams.find(t => t.name === sold[2]) && <TeamMark t={s.teams.find(t => t.name === sold[2])} size={64} />}</p><p><b>{sold[2]}</b></p><p className="flashprice">{fmtLog(sold[3])}</p></>
+              : <><h1>Unsold</h1><p>{flash.replace('UNSOLD: ', '')}</p></>}
           </div>
         </div>
       )}
@@ -256,19 +261,19 @@ function topBid(s, g) {
 function HighestBids({ s, col }) {
   return (
     <>
-      <h3>🏆 Highest bid so far</h3>
+      <h3>Highest bid so far</h3>
       <div className="grid hb">
         {['Male', 'Female'].map(g => {
           const t = topBid(s, g)
           return (
             <div key={g} className={'card hbcard' + (t?.live ? ' livebid' : '')}>
-              <div className="mut" style={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase' }}>{g} players {t?.live && <span className="livetag">● LIVE</span>}</div>
+              <div className="label">{g} players {t?.live && <span className="livetag"><i className="dot" />Live</span>}</div>
               {t ? (
                 <>
                   <div className="hbprice" key={t.price}>{inr(t.price)}</div>
                   <div><b>{t.name}</b>{t.team && <span className="mut"> · {t.team}</span>}</div>
                 </>
-              ) : <div className="mut" style={{ margin: '14px 0' }}>No {g.toLowerCase()} player sold yet</div>}
+              ) : <div className="mut" style={{ margin: '16px 0' }}>No {g.toLowerCase()} player sold yet</div>}
             </div>
           )
         })}
@@ -328,35 +333,35 @@ function Auction({ s, act, admin, me, col, goTournament }) {
       <div className="stats">
         <div className="stat"><b>{s.players.length}</b><span>Players</span></div>
         <div className="stat"><b>{n('pool')}</b><span>In pool</span></div>
-        <div className="stat"><b style={{ color: 'var(--ok)' }}>{n('sold')}</b><span>Sold</span></div>
-        <div className="stat"><b style={{ color: 'var(--bad)' }}>{n('unsold')}</b><span>Unsold</span></div>
+        <div className="stat"><b>{n('sold')}</b><span>Sold</span></div>
+        <div className="stat"><b>{n('unsold')}</b><span>Unsold</span></div>
       </div>
-      {closeAt && !closed && <div className="card mut" style={{ marginBottom: 12 }}>⏰ The auction closes on <b>{new Date(closeAt * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>.</div>}
-      <div className="stage">
+      {closeAt && !closed && <div className="card mut" style={{ marginBottom: 12 }}>The auction closes on <b>{new Date(closeAt * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</b>.</div>}
+      <div className={'stage' + (closed || !cur ? ' idle' : '')}>
         {closed ? (
           <>
-            <Logo size={110} />
-            <h2>🔒 The auction is closed</h2>
+            <Logo size={72} />
+            <h2>The auction is closed</h2>
             <p className="mut" style={{ maxWidth: 420, margin: '0 auto 16px' }}>Go to the Tournament page to view the fixtures and results.</p>
             <button className="pri big" onClick={goTournament}>Go to Tournament ›</button>
-            {admin && <p className="hint" style={{ marginTop: 14 }}>Admin: change or clear the closing date under Admin → Bid rules to reopen it.</p>}
+            {admin && <p className="hint" style={{ marginTop: 16 }}>Admin: change or clear the closing date under Admin → Bid rules to reopen it.</p>}
           </>
         ) : !cur ? (
           <>
-            <Logo size={130} />
-            <h2>Waiting for the next player…</h2>
-            {admin && <button className="pri big" onClick={() => act({ type: 'start' })}>🎲 Draw random player</button>}
+            <Logo size={72} />
+            <h2>Waiting for the next player</h2>
+            {admin && <button className="pri big" onClick={() => act({ type: 'start' })}><I c={Shuffle} s={18} /> Draw random player</button>}
           </>
         ) : (
           <>
-            <div className="kicker">NOW ON THE BLOCK</div>
+            <div className="kicker">On the block</div>
             <PlayerMark p={p} cls="xl" />
             <h2>{p.name}</h2>
             <div className="tags">{Object.entries(p.info).map(([k, v]) => <span className="pill" key={k}><b>{k}:</b> {v}</span>)}</div>
             <div className="price" key={cur.bid}>{inr(cur.team ? cur.bid : s.settings.base)}</div>
-            {lead ? <div className="leader" style={{ '--c': col(lead.id) }}>🔥 <TeamMark t={lead} size={30} /> {lead.name}</div>
-              : <div className="mut" style={{ margin: '10px 0 16px' }}>Base price · no bids yet</div>}
-            <div className="mut" style={{ marginBottom: 14 }}>Next bid {inr(cur.next)}</div>
+            {lead ? <div className="leader" style={{ '--c': col(lead.id) }}><TeamMark t={lead} size={30} /> {lead.name}</div>
+              : <div className="mut" style={{ margin: '12px 0 16px' }}>Base price · no bids yet</div>}
+            <div className="mut" style={{ marginBottom: 16 }}>Next bid {inr(cur.next)}</div>
             {cur.hist.length > 0 && <BidList bids={[...cur.hist].reverse().map(b => ({ team: b[0], amount: b[1] }))} s={s} col={col} max={6} />}
             {admin && (
               <>
@@ -368,9 +373,9 @@ function Auction({ s, act, admin, me, col, goTournament }) {
                 </div>
                 <JumpBid s={s} cur={cur} act={act} />
                 <div className="row" style={{ justifyContent: 'center' }}>
-                  <button className="ok big" disabled={!cur.team} onClick={() => act({ type: 'sold' })}>🔨 SOLD</button>
-                  <button className="bad big" onClick={() => act({ type: 'unsold' })}>UNSOLD</button>
-                  <button onClick={() => act({ type: 'undo' })}>↶ Undo bid</button>
+                  <button className="ok big" disabled={!cur.team} onClick={() => act({ type: 'sold' })}><I c={Gavel} s={18} /> Sold</button>
+                  <button className="bad big" onClick={() => act({ type: 'unsold' })}>Unsold</button>
+                  <button onClick={() => act({ type: 'undo' })}><I c={Undo2} /> Undo bid</button>
                   <button onClick={() => act({ type: 'withdraw' })}>Back to pool</button>
                 </div>
                 <div style={{ maxWidth: 560, margin: '16px auto 0' }}><UnsoldRow p={p} s={s} act={act} label="Sell directly (team + any amount)" /></div>
@@ -381,22 +386,22 @@ function Auction({ s, act, admin, me, col, goTournament }) {
       </div>
       <HighestBids s={s} col={col} />
       <UnsoldList s={s} act={act} admin={admin && !closed} />
-      <h3>💰 Team purses</h3>
+      <h3>Team purses</h3>
       <div className="grid">
         {s.teams.map(t => (
           <div key={t.id} className={'card tc' + (me && t.id === me.id ? ' me' : '')} style={{ '--c': col(t.id) }}>
             <TeamMark t={t} size={30} /> <b>{t.name}</b> <span className="mut">· {t.captain}</span>
-            <div style={{ fontSize: 26, fontWeight: 800, color: 'var(--acc)' }}>{inr(t.purse)}</div>
+            <div className="purse">{inr(t.purse)}</div>
             <div className="bar" style={{ '--c': col(t.id) }}><i style={{ width: (t.purse / Math.max(maxP, 2000000)) * 100 + '%' }} /></div>
             <div className="mut">{t.squad} {t.squad === 1 ? 'player' : 'players'} bought · spent {inr(s.players.filter(p => p.team === t.id).reduce((a, p) => a + p.price, 0))}</div>
             <table style={{ marginTop: 8 }}><tbody>
-              {s.players.filter(p => p.team === t.id).map(p => <tr key={p.id}><td><Logo size={18} /> {p.name}</td><td style={{ textAlign: 'right', color: 'var(--acc)' }}>{inr(p.price)}</td></tr>)}
+              {s.players.filter(p => p.team === t.id).map(p => <tr key={p.id}><td>{p.name}</td><td className="num">{inr(p.price)}</td></tr>)}
             </tbody></table>
           </div>
         ))}
       </div>
-      <h3>📜 Live log {admin && s.log.length > 0 && <button style={{ marginLeft: 12 }} onClick={() => ask('Clear the live log? Sales, purses and results stay as they are.').then(y => y && act({ type: 'clearLog' }))}>Clear log</button>}</h3>
-      <div className="card log">{!s.log.length && <span className="mut">Nothing yet — activity will appear here as the auction runs.</span>}{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> — {fmtLog(l.m)}</div>)}</div>
+      <h3>Live log {admin && s.log.length > 0 && <button style={{ marginLeft: 12 }} onClick={() => ask('Clear the live log? Sales, purses and results stay as they are.').then(y => y && act({ type: 'clearLog' }))}>Clear log</button>}</h3>
+      <div className="card log">{!s.log.length && <span className="mut">Nothing yet. Activity appears here as the auction runs</span>}{[...s.log].reverse().map((l, i) => <div key={i}><span className="mut">{new Date(l.t * 1000).toLocaleTimeString()}</span> {fmtLog(l.m)}</div>)}</div>
     </>
   )
 }
@@ -405,7 +410,7 @@ function Auction({ s, act, admin, me, col, goTournament }) {
 function JumpBid({ s, cur, act }) {
   const [team, setTeam] = useState(''), [amt, setAmt] = useState('')
   return (
-    <div className="row" style={{ justifyContent: 'center', margin: '4px 0 14px' }}>
+    <div className="row" style={{ justifyContent: 'center', margin: '4px 0 16px' }}>
       <select value={team} onChange={e => setTeam(e.target.value)} aria-label="Team">
         <option value="">Jump bid by…</option>{s.teams.filter(t => t.id !== cur.team).map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
       </select>
@@ -421,8 +426,8 @@ function UnsoldRow({ p, s, act, label }) {
   return (
     <div className="card">
       {label ? <b>{label}</b> : <div className="pcard"><PlayerMark p={p} cls="sm" /><div style={{ flex: 1 }}><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>}
-      <div className="mut" style={{ marginTop: 6 }}>= {inr(price)}</div>
-      <div className="row" style={{ marginTop: 10 }}>
+      <div className="mut" style={{ marginTop: 8 }}>= {inr(price)}</div>
+      <div className="row" style={{ marginTop: 12 }}>
         <select value={team} onChange={e => setTeam(e.target.value)}>
           <option value="">Assign to…</option>{s.teams.map(t => <option key={t.id} value={t.id}>{t.name} ({inr(t.purse)})</option>)}
         </select>
@@ -438,7 +443,7 @@ function UnsoldList({ s, act, admin }) {
   if (!list.length) return null
   return (
     <>
-      <h3>🚫 Unsold players ({list.length}){admin && <button style={{ marginLeft: 12 }} onClick={() => act({ type: 'repool' })}>Send all back to pool</button>}</h3>
+      <h3>Unsold players ({list.length}){admin && <button style={{ marginLeft: 12 }} onClick={() => act({ type: 'repool' })}>Send all back to pool</button>}</h3>
       <div className="grid">
         {list.map(p => admin ? <UnsoldRow key={p.id} p={p} s={s} act={act} /> :
           <div key={p.id} className="card pcard"><PlayerMark p={p} cls="sm" /><div><div className="nm">{p.name}</div><div className="sub">{Object.values(p.info).slice(0, 3).join(' · ')}</div></div></div>)}
@@ -455,11 +460,11 @@ function Players({ s, admin, act, col, goAuction, token }) {
   const tm = id => s.teams.find(t => t.id === id)
   return (
     <>
-      <div className="row" style={{ marginBottom: 14 }}>
-        <input placeholder="🔍 Search name, position…" value={q} onChange={e => setQ(e.target.value)} style={{ minWidth: 260 }} />
-        {['all', 'pool', 'sold', 'unsold'].map(x => <button key={x} className={f === x ? 'pri' : ''} onClick={() => setF(x)}>{x}</button>)}
+      <div className="row" style={{ marginBottom: 16 }}>
+        <label className="search"><I c={Search} /><input placeholder="Search" aria-label="Search players" value={q} onChange={e => setQ(e.target.value)} /></label>
+        {['all', 'pool', 'sold', 'unsold'].map(x => <button key={x} className={'seg' + (f === x ? ' on' : '')} onClick={() => setF(x)}>{x[0].toUpperCase() + x.slice(1)}</button>)}
         <span className="mut">{list.length} players</span>
-        {admin && s.players.length > 0 && <button className="bad" style={{ marginLeft: 'auto' }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>🗑 Remove all players</button>}
+        {admin && s.players.length > 0 && <button className="bad" style={{ marginLeft: 'auto' }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}><I c={Trash2} /> Remove all players</button>}
       </div>
       {s.players.length > 0 && !list.length && <div className="card mut">No players match your search or filter.</div>}
       {!s.players.length && <div className="card">No players yet. Admin → import the CSV, or put <code>players.csv</code> in the project folder and restart with a fresh state.</div>}
@@ -474,12 +479,12 @@ function Players({ s, admin, act, col, goAuction, token }) {
                 <span className={'tag ' + p.status}>{p.status}</span>
               </div>
               <div className="tags" style={{ justifyContent: 'flex-start' }}>{Object.entries(p.info).slice(3).map(([k, v]) => <span key={k} className="pill"><b>{k}:</b> {v}</span>)}</div>
-              {t && <div>🏷️ <b>{t.name}</b> · {inr(p.price)}</div>}
+              {t && <div className="soldto"><b>{t.name}</b> · {inr(p.price)}</div>}
               {p.bids > 0 && <div style={{ marginTop: 8 }}><button onClick={() => setHist(p.id)}>Bid history ({p.bids})</button></div>}
               {admin && (
                 <div className="row" style={{ marginTop: 8 }}>
                   {p.status !== 'sold' && <button onClick={async () => { if (await act({ type: 'start', player: p.id })) goAuction() }}>Put on block</button>}
-                  <button className="bad" onClick={() => ask('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')).then(y => y && act({ type: 'delPlayer', player: p.id }))}>✕ Delete</button>
+                  <button className="bad" onClick={() => ask('Delete ' + p.name + '?' + (p.status === 'sold' ? ' The sale will be undone and the price refunded.' : '')).then(y => y && act({ type: 'delPlayer', player: p.id }))}><I c={Trash2} /> Delete</button>
                 </div>
               )}
             </div>
@@ -507,10 +512,10 @@ function Teams({ s, admin, act, col }) {
             </div>
             {!ps.length && <p className="mut">No players bought yet.</p>}
             <table><tbody>
-              <tr><td>👑 {t.captain}</td><td className="mut">Captain</td><td /></tr>
+              <tr><td><I c={Crown} /> {t.captain}</td><td className="mut">Captain</td><td /></tr>
               {ps.map(p => (
                 <tr key={p.id}><td>{p.name}</td><td>{inr(p.price)}</td>
-                  {admin && <td><button className="bad" onClick={() => ask(`Release ${p.name}? Price is refunded.`).then(y => y && act({ type: 'release', player: p.id }))}>✕</button></td>}</tr>
+                  {admin && <td><button className="bad" onClick={() => ask(`Release ${p.name}? Price is refunded.`).then(y => y && act({ type: 'release', player: p.id }))} aria-label="Release player"><I c={X} /></button></td>}</tr>
               ))}
             </tbody></table>
           </div>
@@ -550,11 +555,11 @@ function Tournament({ s, act, admin }) {
   const played = T.matches.filter(m => m.sa != null).length
   const whenOf = k => (T.schedule[k]?.when || '').slice(0, 10)
   const fixDays = [...new Set([...T.matches.map(m => m.id), ...T.playoffs.filter(n => whenOf(n.key)).map(n => n.key)].map(whenOf))].sort((x, y) => (x === '') - (y === '') || x.localeCompare(y))
-  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['potm', '⭐ Player of the match'], ['format', 'Format']]
+  const subs = [['standings', 'Standings'], ['fixtures', 'Fixtures & results'], ['schedule', 'Schedule'], ['playoffs', 'Qualifier graph'], ['potm', 'Player of the match'], ['format', 'Format']]
   return (
     <>
-      <div className="row" style={{ marginBottom: 14 }}>
-        {subs.map(([k, l]) => <button key={k} className={view === k ? 'pri' : ''} onClick={() => setView(k)}>{l}</button>)}
+      <div className="row" style={{ marginBottom: 16 }}>
+        {subs.map(([k, l]) => <button key={k} className={'seg' + (view === k ? ' on' : '')} onClick={() => setView(k)}>{l}</button>)}
         <span className="mut">{T.matches.length ? `${played}/${T.matches.length} league matches played` : 'League not scheduled yet'}</span>
       </div>
 
@@ -568,7 +573,7 @@ function Tournament({ s, act, admin }) {
               </tr>
             ))}
           </tbody></table></div>
-          <p className="mut" style={{ marginTop: 10 }}>Highlighted teams (top {T.qualify}) qualify for the playoffs. Points: {st.matchWin} per match won, {inrPts(st.setWin)} per set won, {inrPts(st.setLoss)} per set lost. Ties are broken by matches won, then set difference, then sets won.</p>
+          <p className="mut" style={{ marginTop: 12 }}>Highlighted teams (top {T.qualify}) qualify for the playoffs. Points: {st.matchWin} per match won, {inrPts(st.setWin)} per set won, {inrPts(st.setLoss)} per set lost. Ties are broken by matches won, then set difference, then sets won.</p>
         </div>
       )}
 
@@ -583,7 +588,7 @@ function Tournament({ s, act, admin }) {
           {!T.matches.length && <div className="card mut">No fixtures yet.</div>}
           {fixDays.map(d => (
             <div key={d || 'none'}>
-              <h3>{d ? '📅 ' + fmtDay(d + 'T00:00') : 'Not scheduled yet'}{admin && d && <PushDay d={d} T={T} act={act} />}</h3>
+              <h3>{d ? fmtDay(d + 'T00:00') : 'Not scheduled yet'}{admin && d && <PushDay d={d} T={T} act={act} />}</h3>
               <div className="grid">
                 {T.matches.filter(m => whenOf(m.id) === d).map(m => <MatchCard key={m.id} m={m} Name={Name} admin={admin} act={act} sched={T.schedule[m.id]} all={T.matches} tm={tm} potm={T.potm[m.id]} s={s} live={T.live[m.id]} sets={T.sets[m.id]} maxSets={2 * st.setsToWin - 1} />)}
                 {d && T.playoffs.filter(n => whenOf(n.key) === d).map(n => <KnockoutCard key={n.key} n={n} Name={Name} admin={admin} act={act} sched={T.schedule[n.key]} tm={tm} potm={T.potm[n.key]} s={s} live={T.live[n.key]} sets={T.sets[n.key]} />)}
@@ -647,19 +652,19 @@ function ScheduleRow({ it, Name, admin, act, all }) {
   return (
     <div className="card sched">
       <div className="mut" style={{ fontSize: 12 }}>{it.title}{it.when && ` · ${fmtTime(it.when)}`}</div>
-      <div className="row" style={{ gap: 10, margin: '4px 0' }}>
+      <div className="row" style={{ gap: 12, margin: '4px 0' }}>
         <Name id={it.a} label={it.aLabel} /><b>{it.bye ? 'Bye' : done ? `${it.sa} - ${it.sb}` : 'v'}</b><Name id={it.b} label={it.bLabel} />
       </div>
-      {it.potm && <div className="potm">⭐ Player of the match: <b>{it.potm}</b></div>}
+      {it.potm && <div className="potm"><I c={Star} /> Player of the match: <b>{it.potm}</b></div>}
       {admin && done && (unlocked
-        ? <div className="row" style={{ marginTop: 6 }}><button onClick={() => setUnlocked(false)}>🔒 Lock again</button></div>
-        : <div className="row lockbar"><span className="mut">🔒 Saved and locked</span><button onClick={() => setUnlocked(true)}>Unlock to edit</button></div>)}
+        ? <div className="row" style={{ marginTop: 8 }}><button onClick={() => setUnlocked(false)}><I c={Lock} /> Lock again</button></div>
+        : <div className="row lockbar"><span className="mut"><I c={Lock} /> Saved and locked</span><button onClick={() => setUnlocked(true)}>Unlock to edit</button></div>)}
       {can && (
-        <div className="row" style={{ marginTop: 6 }}>
+        <div className="row" style={{ marginTop: 8 }}>
           <input type="datetime-local" value={when} onChange={e => setWhen(e.target.value)} />
           <button className="pri" onClick={() => act({ type: 'setSchedule', match: it.key, when })}>Save</button>
           {it.when && <button onClick={() => act({ type: 'setSchedule', match: it.key, when: '' })}>Clear</button>}
-          <button onClick={() => setMore(!more)}>{more ? 'Hide move options' : '↔ Move'}</button>
+          <button onClick={() => setMore(!more)}>{more ? 'Hide move options' : <><I c={ArrowLeftRight} /> Move</>}</button>
         </div>
       )}
       {can && more && (
@@ -749,7 +754,7 @@ function Schedule({ T, Name, admin, act, tm }) {
       {!items.length && <div className="card mut">No matches yet.</div>}
       {days.map(d => (
         <div key={d}>
-          <h3>📅 {fmtDay(d + 'T00:00')}{admin && <PushDay d={d} T={T} act={act} />}</h3>
+          <h3>{fmtDay(d + 'T00:00')}{admin && <PushDay d={d} T={T} act={act} />}</h3>
           <div className="grid">{dated.filter(i => i.when.startsWith(d)).map(i => <ScheduleRow key={i.key} it={i} Name={Name} admin={admin} act={act} all={all} />)}</div>
         </div>
       ))}
@@ -778,7 +783,7 @@ function PotmBoard({ T, s, Name }) {
   })
   const list = Object.values(rows).sort((x, y) => y.matches.length - x.matches.length || Math.min(...x.matches.map(a => a.o)) - Math.min(...y.matches.map(a => a.o)) || x.name.localeCompare(y.name))
   const total = list.reduce((n, r) => n + r.matches.length, 0)
-  const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1
+  const medal = i => i + 1
   if (!list.length) return <div className="card mut">No player of the match has been chosen yet. It appears here as the admin picks one for each match.</div>
   let rank = 0
   return (
@@ -794,7 +799,7 @@ function PotmBoard({ T, s, Name }) {
                 <td>{medal(rank)}</td>
                 <td><span className="tname">{pl ? <PlayerMark p={pl} cls="sm" /> : <Avatar name={r.name} cls="sm" size={28} />} <b>{r.name}</b></span></td>
                 <td>{t ? <Name id={t.id} /> : <span className="mut">-</span>}</td>
-                <td><b style={{ color: 'var(--acc)', fontSize: 18 }}>{r.matches.length}</b></td>
+                <td><b className="num">{r.matches.length}</b></td>
                 <td style={{ textAlign: 'left' }}>{r.matches.sort((a, b) => a.o - b.o).map(m => <span key={m.label} className="pill" style={{ marginRight: 4 }}>{m.label}</span>)}</td>
               </tr>
             )
@@ -814,7 +819,7 @@ function PotmEntry({ k, a, b, value, s, act }) {
   return (
     <div className="row" style={{ marginTop: 8 }}>
       <select value={value || ''} onChange={e => act({ type: 'setPotm', match: k, name: e.target.value })} style={{ flex: 1, minWidth: 0 }} aria-label="Player of the match">
-        <option value="">⭐ Player of the match…</option>
+        <option value="">Player of the match</option>
         {value && !known && <option value={value}>{value}</option>}
         {groups.map(g => <optgroup key={g.team} label={g.team}>{g.names.map(n => <option key={n} value={n}>{n}</option>)}</optgroup>)}
       </select>
@@ -827,12 +832,12 @@ function MatchCard({ m, Name, admin, act, sched, all, tm, potm, s, live, sets, m
   const [other, setOther] = useState('')
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <LiveBadge live={live} />}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 8 }}><b>Match {m.no}</b>{sched?.when && ` · ${fmtTime(sched.when)}`}{live && <LiveBadge live={live} />}</div>
       <div className="mrow"><Name id={m.a} /><b className={done && m.sa > m.sb ? 'win' : ''}>{m.bye ? (m.sa > m.sb ? 'W' : '–') : done ? m.sa : live ? setWins(live)[0] : '-'}</b></div>
       <div className="mrow"><Name id={m.b} /><b className={done && m.sb > m.sa ? 'win' : ''}>{m.bye ? (m.sb > m.sa ? 'W' : '–') : done ? m.sb : live ? setWins(live)[1] : '-'}</b></div>
       <SetScores live={live} sets={sets} />
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{m.bye ? 'Bye · won without playing' : done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
-      {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
+      <div className="mut" style={{ fontSize: 12, marginTop: 8 }}>{m.bye ? 'Bye · won without playing' : done ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : 'Upcoming'}</div>
+      {potm && <div className="potm"><I c={Star} /> Player of the match: <b>{potm}</b></div>}
       {admin && !done && <LiveControls k={m.id} a={tm(m.a).name} b={tm(m.b).name} live={live} act={act} />}
       {admin && (
         <Lockable locked={done} deps={[m.sa, m.sb, potm, JSON.stringify(sets)]}>
@@ -861,20 +866,20 @@ function Lockable({ locked, deps, children }) {
   const [open, setOpen] = useState(false)
   useEffect(() => setOpen(false), deps)
   if (!locked) return children
-  if (!open) return <div className="row lockbar"><span className="mut">🔒 Saved and locked</span><button onClick={() => setOpen(true)}>Unlock to edit</button></div>
-  return <>{children}<div className="row" style={{ marginTop: 8 }}><button onClick={() => setOpen(false)}>🔒 Lock again</button></div></>
+  if (!open) return <div className="row lockbar"><span className="mut"><I c={Lock} /> Saved and locked</span><button onClick={() => setOpen(true)}>Unlock to edit</button></div>
+  return <>{children}<div className="row" style={{ marginTop: 8 }}><button onClick={() => setOpen(false)}><I c={Lock} /> Lock again</button></div></>
 }
 
 // a knockout match shown among the dated fixtures (the full graph is on the Qualifier graph tab)
 function KnockoutCard({ n, Name, admin, act, sched, tm, potm, s, live, sets }) {
   return (
     <div className="card match">
-      <div className="mut" style={{ fontSize: 12, marginBottom: 6 }}><b style={{ color: 'var(--acc)' }}>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`} · {bestOf(n.setsToWin)}{live && <LiveBadge live={live} />}</div>
+      <div className="mut" style={{ fontSize: 12, marginBottom: 8 }}><b>{n.label}</b>{sched?.when && ` · ${fmtTime(sched.when)}`} · {bestOf(n.setsToWin)}{live && <LiveBadge live={live} />}</div>
       <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? (live ? setWins(live)[0] : '-')}</b></div>
       <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? (live ? setWins(live)[1] : '-')}</b></div>
       <SetScores live={live} sets={sets} />
-      <div className="mut" style={{ fontSize: 12, marginTop: 6 }}>{n.winner ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
-      {potm && <div className="potm">⭐ Player of the match: <b>{potm}</b></div>}
+      <div className="mut" style={{ fontSize: 12, marginTop: 8 }}>{n.winner ? 'Final' : live ? (live.paused ? 'Paused' : 'In play') : n.provisional && n.a && n.b ? 'Current table, not final yet' : n.a && n.b ? 'Upcoming' : 'Teams decided after the league'}</div>
+      {potm && <div className="potm"><I c={Star} /> Player of the match: <b>{potm}</b></div>}
       {admin && n.a && n.b && !n.provisional && !n.winner && <LiveControls k={n.key} a={tm(n.a).name} b={tm(n.b).name} live={live} act={act} />}
       {admin && n.a && n.b && !n.provisional && (
         <Lockable locked={!!n.winner} deps={[n.sa, n.sb, potm, JSON.stringify(sets)]}>
@@ -925,11 +930,11 @@ function SetScoreEntry({ k, a, b, sets, maxSets, act }) {
 }
 
 function LiveBadge({ live }) {
-  return live.paused ? <span className="livebadge paused">⏸ PAUSED</span> : <span className="livebadge">● LIVE</span>
+  return live.paused ? <span className="livebadge paused"><I c={Pause} /> Paused</span> : <span className="livebadge"><i className="dot" />Live</span>
 }
 
 function LiveControls({ k, a, b, live, act }) {
-  if (!live) return <div className="row" style={{ marginTop: 8 }}><button onClick={() => act({ type: 'livePoint', match: k, side: 'a', delta: 0 })}>▶ Start live scoring</button></div>
+  if (!live) return <div className="row" style={{ marginTop: 8 }}><button onClick={() => act({ type: 'livePoint', match: k, side: 'a', delta: 0 })}><I c={Play} /> Start live scoring</button></div>
   const pt = (side, delta) => act({ type: 'livePoint', match: k, side, delta })
   const Side = ({ side, name }) => (
     <div className="livecol"><span className="livename">{name}</span>
@@ -942,8 +947,8 @@ function LiveControls({ k, a, b, live, act }) {
       <div className="livegrid"><Side side="a" name={a} /><Side side="b" name={b} /></div>
       <div className="row" style={{ marginTop: 8 }}>
         <button className="ok" disabled={live.paused || live.cur[0] === live.cur[1]} onClick={() => act({ type: 'liveEndSet', match: k })}>End set {live.sets.length + 1}</button>
-        <button disabled={live.paused || !live.sets.length} onClick={() => act({ type: 'liveUndoSet', match: k })}>↶ Reopen set</button>
-        <button onClick={() => act({ type: 'livePause', match: k, on: !live.paused })}>{live.paused ? '▶ Resume' : '⏸ Pause'}</button>
+        <button disabled={live.paused || !live.sets.length} onClick={() => act({ type: 'liveUndoSet', match: k })}><I c={Undo2} /> Reopen set</button>
+        <button onClick={() => act({ type: 'livePause', match: k, on: !live.paused })}>{live.paused ? <><I c={Play} /> Resume</> : <><I c={Pause} /> Pause</>}</button>
         <button className="bad" onClick={() => act({ type: 'liveStop', match: k })}>Stop</button>
       </div>
     </div>
@@ -1005,8 +1010,8 @@ function Bracket({ T, Name, admin, act, tm, s }) {
   const champ = T.champion && tm(T.champion)
   return (
     <>
-      {champ && <div className="card" style={{ textAlign: 'center', marginBottom: 14, borderColor: 'var(--acc)' }}><div className="mut">🏆 CHAMPIONS</div><h2 style={{ margin: '6px 0' }}><TeamMark t={champ} size={44} /> {champ.name}</h2></div>}
-      {!T.leagueDone && <div className="card mut" style={{ marginBottom: 14 }}>{T.playoffs.some(n => n.provisional) ? `Teams shown are the current top ${T.qualify} of the points table and update after every league match.` : 'The playoff teams come from the points table once league matches are played.'} They are final when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played).</div>}
+      {champ && <div className="card" style={{ textAlign: 'center', marginBottom: 16, borderColor: 'var(--acc)' }}><div className="label">Champions</div><h2 style={{ margin: '8px 0' }}><TeamMark t={champ} size={44} /> {champ.name}</h2></div>}
+      {!T.leagueDone && <div className="card mut" style={{ marginBottom: 16 }}>{T.playoffs.some(n => n.provisional) ? `Teams shown are the current top ${T.qualify} of the points table and update after every league match.` : 'The playoff teams come from the points table once league matches are played.'} They are final when all league matches are finished ({T.matches.filter(m => m.sa != null).length}/{T.matches.length || 0} played).</div>}
       <div className="bracketwrap">
         <div className="bracket" style={{ width: CW, height: CH }}>
           <svg width={CW} height={CH} style={{ position: 'absolute', inset: 0 }}>
@@ -1026,14 +1031,14 @@ function Bracket({ T, Name, admin, act, tm, s }) {
               <div className="blabel">{n.label} · {bestOf(n.setsToWin)}{n.provisional && n.a && ' · current table'}</div>
               <div className={'mrow' + (n.winner && n.winner === n.a ? ' wrow' : '')}><Name id={n.a} label={n.aLabel} /><b>{n.sa ?? '-'}</b></div>
               <div className={'mrow' + (n.winner && n.winner === n.b ? ' wrow' : '')}><Name id={n.b} label={n.bLabel} /><b>{n.sb ?? '-'}</b></div>
-              {T.potm[n.key] && <div className="potm">⭐ <b>{T.potm[n.key]}</b></div>}
+              {T.potm[n.key] && <div className="potm"><I c={Star} /> <b>{T.potm[n.key]}</b></div>}
               {admin && n.a && n.b && !n.provisional && <ScoreEntry k={n.key} a={tm(n.a).name} b={tm(n.b).name} sa={n.sa} sb={n.sb} act={act} />}
               {admin && n.a && n.b && !n.provisional && <PotmEntry k={n.key} a={n.a} b={n.b} value={T.potm[n.key]} s={s} act={act} />}
             </div>
           ))}
         </div>
       </div>
-      <p className="mut" style={{ marginTop: 10 }}>Solid line: winner moves on.{fm === 'ipl' && ' Dashed line: the Qualifier 1 loser plays Qualifier 2.'}</p>
+      <p className="mut" style={{ marginTop: 12 }}>Solid line: winner moves on.{fm === 'ipl' && ' Dashed line: the Qualifier 1 loser plays Qualifier 2.'}</p>
     </>
   )
 }
@@ -1053,10 +1058,10 @@ function Admin({ s, act }) {
   const edit = async (t, k) => { const v = await ask('New ' + k, String(t[k])); if (v) act({ type: 'team', id: t.id, [k]: v }) }
   return (
     <>
-      <h3>📥 Import players</h3>
+      <h3>Import players</h3>
       <div className="card panel">
         <p className="hint">Duplicates, headings and private columns (email, phone, PRN) are skipped automatically. Import again any time to add new registrations.</p>
-        <p className="tip">📷 For player photos, share the registration sheet <b>and</b> the form's photo folder as <b>"Anyone with the link"</b>.</p>
+        <p className="tip">For player photos, share the registration sheet <b>and</b> the form's photo folder as <b>"Anyone with the link"</b>.</p>
         <div className="fgrid one">
           <Fld label="1 · Google Sheet link"><span className="inline"><input placeholder="https://docs.google.com/spreadsheets/d/…" value={link} onChange={e => { setLink(e.target.value); try { localStorage.svlSheet = e.target.value } catch {} }} />
             <button className="pri" disabled={!link} onClick={() => act({ type: 'import', url: link })}>Import</button></span></Fld>
@@ -1064,19 +1069,19 @@ function Admin({ s, act }) {
           <Fld label="3 · Paste CSV text"><textarea value={csv} onChange={e => setCsv(e.target.value)} /></Fld>
         </div>
         <div className="actions"><button className="pri" disabled={!csv} onClick={() => { act({ type: 'import', csv }); setCsv('') }}>Import pasted text</button></div>
-        <div className="fgrid one" style={{ marginTop: 14 }}>
+        <div className="fgrid one" style={{ marginTop: 16 }}>
           <Fld label="Add one player"><span className="inline"><input placeholder="Player name" value={name} onChange={e => setName(e.target.value)} />
             <button disabled={!name} onClick={() => { act({ type: 'addPlayer', name }); setName('') }}>Add</button></span></Fld>
         </div>
-        <div className="actions"><button onClick={() => act({ type: 'repool' })}>Move all UNSOLD back to pool</button></div>
+        <div className="actions"><button onClick={() => act({ type: 'repool' })}>Move all unsold back to pool</button></div>
       </div>
-      <h3>⚙️ Bid rules</h3>
+      <h3>Bid rules</h3>
       <div className="card">
         <div className="row">Base price <input type="number" defaultValue={s.settings.base} onBlur={e => act({ type: 'settings', base: e.target.value })} />
           Max squad (0 = no limit) <input type="number" defaultValue={s.settings.maxSquad} onBlur={e => act({ type: 'settings', maxSquad: e.target.value })} /></div>
         <p className="hint">Each bid rises by the step while the price is below the limit. Blank limit = no limit.</p>
         {tiers.map((t, i) => (
-          <div className="row" key={i} style={{ marginBottom: 6 }}>
+          <div className="row" key={i} style={{ marginBottom: 8 }}>
             below <input type="number" placeholder="onwards" value={t[0] ?? ''} onChange={e => setTiers(tiers.map((x, j) => j === i ? [num(e.target.value), x[1]] : x))} />
             step <input type="number" value={t[1]} onChange={e => setTiers(tiers.map((x, j) => j === i ? [x[0], +e.target.value] : x))} />
           </div>
@@ -1089,16 +1094,16 @@ function Admin({ s, act }) {
           <button className="pri" onClick={() => act({ type: 'settings', closeAt: closeAt ? Math.floor(new Date(closeAt).getTime() / 1000) : '' })}>{closeAt ? 'Save closing date' : 'Save (no closing date)'}</button>
         </div>
       </div>
-      <h3>👥 Teams, purses &amp; logins</h3>
+      <h3>Teams, purses &amp; logins</h3>
       <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>
         {s.teams.map(t => (
           <tr key={t.id}>
             <td className="row"><TeamMark t={t} size={36} />
               <label className="btnlike">Upload<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
-              {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>✕</button>}</td>
-            <td>{t.name} <button onClick={() => edit(t, 'name')}>✎</button></td>
-            <td>{t.captain} <button onClick={() => edit(t, 'captain')}>✎</button></td>
-            <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')}>✎</button>
+              {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })} aria-label="Remove logo"><I c={X} /></button>}</td>
+            <td>{t.name} <button onClick={() => edit(t, 'name')} aria-label="Edit"><I c={Pencil} /></button></td>
+            <td>{t.captain} <button onClick={() => edit(t, 'captain')} aria-label="Edit"><I c={Pencil} /></button></td>
+            <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')} aria-label="Edit"><I c={Pencil} /></button>
               <button className="bad" title="Remove team" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove</button></td>
           </tr>
         ))}
@@ -1108,10 +1113,10 @@ function Admin({ s, act }) {
             <input placeholder="Captain" value={tc} onChange={e => setTc(e.target.value)} />
             <button className="pri" disabled={!tn || !tc} onClick={() => { act({ type: 'addTeam', name: tn, captain: tc }); setTn(''); setTc('') }}>Add</button></span></Fld>
         </div>
-        <p>Admin password: <code>{s.admin}</code> <button onClick={async () => { const v = await ask('New admin password', ''); v && act({ type: 'settings', admin: v }) }}>✎</button></p>
+        <p>Admin password: <code>{s.admin}</code> <button onClick={async () => { const v = await ask('New admin password', ''); v && act({ type: 'settings', admin: v }) }} aria-label="Edit"><I c={Pencil} /></button></p>
       </div>
-      <h3>⚠️ Danger zone</h3>
-      <button className="bad" style={{ marginRight: 10 }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
+      <h3>Danger zone</h3>
+      <button className="bad" style={{ marginRight: 12 }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
       <button className="bad" onClick={() => ask('Reset ALL sales and purses?').then(y => y && act({ type: 'resetAll' }))}>Reset auction</button>
     </>
   )
