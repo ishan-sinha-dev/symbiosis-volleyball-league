@@ -584,7 +584,17 @@ def act(role, me, b):
             fail("There is no tournament to end yet: create the fixtures first")
         if T.get("live"):
             fail("A match is being scored live; finish or stop it first")
-        T["endedAt"] = int(time.time())
+        at = int(time.time())
+        if b.get("at") not in (None, ""):  # the admin may give the date and time it really ended, for a tournament closed after the event
+            try:
+                at = int(b["at"])
+            except (TypeError, ValueError):
+                fail("That is not a valid date and time")
+            if at > time.time() + 60:
+                fail("The end date cannot be in the future")
+            if at < 946684800:  # 1 Jan 2000: anything earlier is a mistyped date
+                fail("That is not a valid date and time")
+        T["endedAt"] = at
         note("The tournament has ended")
         return "Tournament ended"
     elif t == "reopenTournament":

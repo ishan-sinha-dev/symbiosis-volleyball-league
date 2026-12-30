@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Choose the tournament's end date:** the End tournament confirmation has a date and time box, so a tournament closed after the event shows the day it really finished.
 - **End tournament:** a button in the Admin tab closes the tournament; everyone sees the date and time, and results, scores and the schedule are final until the admin reopens it.
 - **Import players panel:** the three import sources sit side by side on a laptop and stack on a phone, with matching input and button widths; adding one player and moving unsold players back are in their own Players panel.
 - **Change logo:** the logo button says Change logo when a team already has one.

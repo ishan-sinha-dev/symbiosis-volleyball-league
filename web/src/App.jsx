@@ -60,7 +60,7 @@ function Dialog() {
     <div className="overlay" style={{ background: 'rgba(4,7,15,.7)', cursor: 'default' }} onClick={() => done(d.input === undefined ? false : null)}>
       <form className="card" style={{ maxWidth: 420, width: '90%', display: 'grid', gap: 12 }} onClick={e => e.stopPropagation()} onSubmit={e => { e.preventDefault(); done(d.input === undefined ? true : v) }}>
         <b>{d.msg}</b>
-        {d.input !== undefined && <input type={d.type || 'text'} value={v} onChange={e => setV(e.target.value)} autoFocus />}
+        {d.input !== undefined && <input type={d.type || 'text'} aria-label={d.type === 'datetime-local' ? 'Date and time' : d.type === 'password' ? 'Password' : 'Value'} value={v} onChange={e => setV(e.target.value)} autoFocus />}
         <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" onClick={() => done(d.input === undefined ? false : null)}>Cancel</button>
           <button className="pri" autoFocus={d.input === undefined}>OK</button>
@@ -1182,7 +1182,13 @@ function Admin({ s, act, token, toast, logout }) {
           return (
             <>
               <p className="hint">{T.matches.length ? `${played} of ${T.matches.length} league matches played${T.champion ? ' · the Final has been decided' : ''}. Ending the tournament shows everyone the date and time and makes results, scores and the schedule final. You can reopen it here` : 'There are no fixtures yet. Create them under Tournament → Fixtures & results before ending the tournament'}</p>
-              <div className="actions"><button className="bad" disabled={!T.matches.length} onClick={() => ask(`End the tournament now?${played < T.matches.length ? ` ${T.matches.length - played} league match${T.matches.length - played === 1 ? ' is' : 'es are'} still unplayed.` : ''}${T.champion ? '' : ' No champion has been decided yet.'} Results, scores and the schedule become final, and everyone sees the date and time. You can reopen it from here.`).then(y => y && act({ type: 'endTournament' }))}><I c={Flag} /> End tournament</button></div>
+              <div className="actions"><button className="bad" disabled={!T.matches.length} onClick={async () => {
+                const now = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16)
+                const v = await ask(`End the tournament?${played < T.matches.length ? ` ${T.matches.length - played} league match${T.matches.length - played === 1 ? ' is' : 'es are'} still unplayed.` : ''}${T.champion ? '' : ' No champion has been decided yet.'} Results, scores and the schedule become final. Everyone sees the date and time below as when it ended; change it if the tournament finished earlier. You can reopen it from here.`, now, 'datetime-local')
+                if (v === null) return
+                const at = v ? Math.floor(new Date(v).getTime() / 1000) : undefined
+                act({ type: 'endTournament', ...(at ? { at } : {}) })
+              }}><I c={Flag} /> End tournament</button></div>
             </>
           )
         })()}

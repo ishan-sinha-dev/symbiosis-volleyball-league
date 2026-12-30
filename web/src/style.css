@@ -8,6 +8,7 @@
   --ease:cubic-bezier(.22,1,.36,1);
 }
 * { box-sizing:border-box }
+:root { color-scheme:dark }  /* the browser's own controls (date picker icon, scrollbars) are drawn for a dark page */
 body { margin:0; color:var(--fg); font:14px/20px var(--sans); background:var(--bg); min-height:100vh; font-variant-numeric:tabular-nums; -webkit-font-smoothing:antialiased }
 button,input,select,textarea { font:inherit }
 h1,h2,h3 { font-weight:500 }

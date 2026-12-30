@@ -41,7 +41,21 @@ ok("the admin reopens it", A(type="reopenTournament").status_code == 200 and T()
 ok("reopening an open tournament is refused", A(type="reopenTournament").status_code == 400)
 A(type="endTournament"); A(type="undoLast")
 ok("Undo takes back ending the tournament", T()["endedAt"] is None)
-A(type="endTournament"); A(type="reopenTournament"); A(type="resetTournament")
+
+# the admin can give the date and time it really ended (a tournament closed some time after the event)
+import calendar
+oct11 = calendar.timegm((2026, 10, 11, 13, 0, 0))                # 11 Oct 2026, 18:30 India time
+A(type="reopenTournament") if T()["endedAt"] else None
+real_now = time.time; time.time = lambda: real_now() + 400 * 86400  # pretend today is well after the event
+r = A(type="endTournament", at=oct11)
+ok("ended with a chosen earlier date", r.status_code == 200 and T()["endedAt"] == oct11 and main.view(False)["tournament"]["endedAt"] == oct11)
+A(type="reopenTournament")
+ok("a date in the future is refused", A(type="endTournament", at=int(time.time()) + 86400).status_code == 400 and T()["endedAt"] is None)
+ok("nonsense dates are refused", A(type="endTournament", at="soon").status_code == 400 and A(type="endTournament", at=5).status_code == 400 and T()["endedAt"] is None)
+t1 = int(time.time())
+ok("with no date given, it ends now", A(type="endTournament", at="").status_code == 200 and t1 <= T()["endedAt"] <= t1 + 5)
+time.time = real_now
+A(type="reopenTournament"); A(type="resetTournament")
 ok("a reset leaves the tournament open", T()["endedAt"] is None and T()["matches"] == [])
 import tournament as tn
 ok("a tournament saved before this feature loads as open", tn.upgrade({"matches": []})["endedAt"] is None)
