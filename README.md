@@ -130,7 +130,7 @@ symbiosis-volleyball-league/
 | Method | Endpoint | Auth | Description |
 |---|---|---|---|
 | GET | `/api/event-list` | None | List the events shown on the first screen |
-| POST | `/api/event/new` | Admin password | Start a new, empty event |
+| POST | `/api/event/new` | Admin user ID + password | Start a new, empty event |
 | POST | `/api/event/delete` | Token + admin password | Delete an event for good |
 | GET | `/api/teams` | None | List the teams for the login page |
 | POST | `/api/login` | Username + password | Admin login; returns a token |
@@ -163,7 +163,7 @@ symbiosis-volleyball-league/
 The first screen lists the events (for example SVL 26 and SVL 27). Each event is a complete, separate league: its own players, bids, purses, teams, fixtures, results, schedule, Player of the Match and undo history. Pick one to continue to its login.
 
 - **Ongoing event.** The newest event has a gold border and an "Ongoing" tag with a live dot, so everybody knows where to click. Older events are plain.
-- **New event (admin).** On the first screen, enter a name (for example `SVL 27`) and the admin password. The new event starts empty: no players, bids, results or schedule, and full purses. You can keep the same teams, captains and logos, or start with no teams and add them under Admin → Teams.
+- **New event (admin).** On the first screen, fill in three boxes: the event name (for example `SVL 27`), the admin user ID and the admin password. The user ID and password are the same admin login used everywhere else. The new event starts empty: no players, bids, results or schedule, and full purses. You can keep the same teams, captains and logos, or start with no teams and add them under Admin → Teams.
 - **Existing data.** Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
 - **Spectator links.** `https://<your-site>/#watch` opens the first event and `https://<your-site>/#watch/svl27` opens another (the id is the event name in lower case without spaces).
 - **Isolation.** Live updates, undo and saving never mix events.

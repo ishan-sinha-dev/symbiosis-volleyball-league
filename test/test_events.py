@@ -22,10 +22,12 @@ adm26 = login()
 A(adm26, type="addPlayer", name="Old Player")
 ok("one event to start with", list(lst()) == ["svl26"] and lst()["svl26"]["players"] == 1 and lst()["svl26"]["teams"] == 8)
 
-ok("wrong password cannot create an event", c.post("/api/event/new", json={"name": "SVL 27", "pass": "nope"}).status_code == 401)
-ok("an event needs a name", c.post("/api/event/new", json={"name": "  ", "pass": "admin123"}).status_code == 400)
-ok("create SVL 27", c.post("/api/event/new", json={"name": "SVL 27", "pass": "admin123"}).json() == {"id": "svl27", "name": "SVL 27"})
-ok("duplicate name refused", c.post("/api/event/new", json={"name": "svl 27", "pass": "admin123"}).status_code == 400)
+ok("wrong password cannot create an event", c.post("/api/event/new", json={"name": "SVL 27", "user": "admin", "pass": "nope"}).status_code == 401)
+ok("a wrong or missing user ID cannot create an event", c.post("/api/event/new", json={"name": "SVL 27", "user": "someone", "pass": "admin123"}).status_code == 401 and c.post("/api/event/new", json={"name": "SVL 27", "pass": "admin123"}).status_code == 401 and "svl27" not in main.EVENTS)
+ok("the login is checked before anything else, and the user ID ignores capitals and spaces", c.post("/api/event/new", json={"name": "  ", "user": "someone", "pass": "admin123"}).status_code == 401 and c.post("/api/event/new", json={"name": "  ", "user": " Admin ", "pass": "admin123"}).status_code == 400)
+ok("an event needs a name", c.post("/api/event/new", json={"name": "  ", "user": "admin", "pass": "admin123"}).status_code == 400)
+ok("create SVL 27", c.post("/api/event/new", json={"name": "SVL 27", "user": "admin", "pass": "admin123"}).json() == {"id": "svl27", "name": "SVL 27"})
+ok("duplicate name refused", c.post("/api/event/new", json={"name": "svl 27", "user": "admin", "pass": "admin123"}).status_code == 400)
 ok("new event is empty (no players), teams carried over with full purses",
    lst()["svl27"]["players"] == 0 and lst()["svl27"]["teams"] == 8 and all(t["purse"] == main.PURSE for t in main.EVENTS["svl27"]["teams"]))
 ok("the old event is untouched", lst()["svl26"]["players"] == 1)
@@ -57,7 +59,7 @@ A(adm27, type="addPlayer", name="Third")
 ok("live updates only reach the event that changed", q27.qsize() == 1 and q26.qsize() == 0 and json.loads(q27.get_nowait())["event"] == {"id": "svl27", "name": "SVL 27"})
 main.clients.clear()
 
-c2 = c.post("/api/event/new", json={"name": "SVL 28", "pass": "admin123", "sameTeams": False}).json()
+c2 = c.post("/api/event/new", json={"name": "SVL 28", "user": "admin", "pass": "admin123", "sameTeams": False}).json()
 ok("an event can start with no teams", main.EVENTS[c2["id"]]["teams"] == [] and c.get("/api/teams?event=svl28").json() == [])
 
 ev_file = os.path.join(os.path.dirname(main.FILE), "events.json")
@@ -85,7 +87,7 @@ ok("its saved file is removed and it leaves the saved event list", not os.path.e
 ok("people watching it are sent back to the first screen", json.loads(q27.get_nowait()) == {"deleted": True} and not main.clients)
 ok("its logins stop working", A(adm27, type="addPlayer", name="Ghost").status_code == 400 and c.get("/api/teams?event=svl27").status_code == 400)
 ok("the other events are untouched", [e["id"] for e in c.get("/api/event-list").json()] == ["svl26", "svl28"] and os.path.exists(main.FILE))
-ok("a new event after a delete gets its own row", c.post("/api/event/new", json={"name": "SVL 29", "pass": "admin123"}).status_code == 200 and len({m["row"] for m in main.META}) == 3)
+ok("a new event after a delete gets its own row", c.post("/api/event/new", json={"name": "SVL 29", "user": "admin", "pass": "admin123"}).status_code == 200 and len({m["row"] for m in main.META}) == 3)
 for eid in ["svl29", "svl28"]:
     tok = c.post("/api/login", json={"user": "admin", "pass": "admin123", "event": eid}).json()["token"]
     ok(f"{eid} can be deleted", D(tok, "admin123").status_code == 200)

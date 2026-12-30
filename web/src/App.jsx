@@ -87,13 +87,13 @@ function loginRows(teams) {
 
 // first screen: pick the event (SVL 26, SVL 27 ...); the admin can start a new, empty one
 function Login({ onLogin }) {
-  const [events, setEvents] = useState(null), [ev, setEv] = useState(null), [err, setErr] = useState(''), [mk, setMk] = useState(false), [f, setF] = useState({ name: '', pass: '', same: true }), [making, setMaking] = useState(false)
+  const [events, setEvents] = useState(null), [ev, setEv] = useState(null), [err, setErr] = useState(''), [mk, setMk] = useState(false), [f, setF] = useState({ name: '', user: '', pass: '', same: true }), [making, setMaking] = useState(false)
   const refresh = () => fetch(API + '/api/event-list').then(r => r.json()).then(setEvents).catch(() => setErr('Could not load the events'))
   useEffect(() => { refresh() }, [])
   if (ev) return <EventLogin ev={ev} back={() => { setEv(null); refresh() }} onLogin={onLogin} />
   const create = async e => {
     e.preventDefault(); setMaking(true); setErr('')
-    try { const n = await post('/api/event/new', { name: f.name, pass: f.pass, sameTeams: f.same }); setMk(false); setF({ name: '', pass: '', same: true }); setEv(n) }
+    try { const n = await post('/api/event/new', { name: f.name, user: f.user, pass: f.pass, sameTeams: f.same }); setMk(false); setF({ name: '', user: '', pass: '', same: true }); setEv(n) }
     catch (x) { setErr(x.message) } finally { setMaking(false) }
   }
   return (
@@ -110,10 +110,11 @@ function Login({ onLogin }) {
       </button>
       {mk && (
         <form onSubmit={create} style={{ display: 'grid', gap: 12, width: '100%', maxWidth: 340, margin: '0 auto' }}>
-          <input placeholder="Event name, e.g. SVL 27" value={f.name} maxLength={40} onChange={e => setF({ ...f, name: e.target.value })} autoFocus />
-          <input placeholder="Admin password" type="password" value={f.pass} onChange={e => setF({ ...f, pass: e.target.value })} />
+          <input placeholder="Event name, e.g. SVL 27" aria-label="Event name" value={f.name} maxLength={40} onChange={e => setF({ ...f, name: e.target.value })} autoFocus />
+          <input placeholder="User ID" aria-label="Admin user ID" autoComplete="username" value={f.user} onChange={e => setF({ ...f, user: e.target.value })} />
+          <input placeholder="Password" aria-label="Admin password" type="password" autoComplete="current-password" value={f.pass} onChange={e => setF({ ...f, pass: e.target.value })} />
           <label className="check"><input type="checkbox" checked={f.same} onChange={e => setF({ ...f, same: e.target.checked })} />Start with the same teams and captains (purses reset)</label>
-          <button className="pri" disabled={making || !f.name || !f.pass} style={{ padding: '8px 16px', fontSize: 14 }}>{making ? 'Creating…' : 'Create event'}</button>
+          <button className="pri" disabled={making || !f.name || !f.user || !f.pass} style={{ padding: '8px 16px', fontSize: 14 }}>{making ? 'Creating…' : 'Create event'}</button>
         </form>
       )}
       <span className="err">{err}</span>

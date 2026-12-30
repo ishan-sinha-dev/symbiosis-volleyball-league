@@ -767,11 +767,11 @@ def event_list():
 
 @app.post("/api/event/new")  # the admin starts a fresh event (SVL 27): no players, bids, results or schedule
 def event_new(b: dict):
+    if str(b.get("user") or "").strip().lower() != "admin" or b.get("pass") not in {st["admin"] for st in EVENTS.values()}:
+        raise HTTPException(401, "Wrong user ID or password")  # the same admin login as everywhere else; which of the two was wrong is not said
     name = " ".join(str(b.get("name") or "").split())[:40]
     if not slug(name):
         fail("Give the event a name")
-    if b.get("pass") not in {st["admin"] for st in EVENTS.values()}:
-        raise HTTPException(401, "Wrong admin password")
     with LOCK:
         eid = slug(name)
         if eid in EVENTS:
