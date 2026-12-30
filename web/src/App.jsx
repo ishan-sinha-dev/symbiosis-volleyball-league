@@ -1129,6 +1129,7 @@ function Admin({ s, act, token, toast, logout }) {
       <div className="card panel">
         {s.settings.closedAt && <p className="hint">The auction has ended, so purses are locked. Reopen the auction on the Auction page to change one</p>}
         {!s.teams.length && <p className="mut">No teams yet. Add the first one below</p>}
+        <div className="teamlist">
         {s.teams.map(t => (
           <div className="teamrow" key={t.id}>
             <TeamMark t={t} size={40} />
@@ -1143,6 +1144,7 @@ function Admin({ s, act, token, toast, logout }) {
             </div>
           </div>
         ))}
+        </div>
         <div className="sect">Add a team</div>
         <div className="addteam">
           <input placeholder="Team name" aria-label="Team name" value={tn} onChange={e => setTn(e.target.value)} />

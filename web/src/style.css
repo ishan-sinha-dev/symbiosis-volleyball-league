@@ -284,14 +284,17 @@ button, .btnlike { overflow-wrap:normal }                     /* a button label 
 button.icon, span.icon { display:inline-flex; align-items:center; justify-content:center; width:28px; min-height:28px; padding:0; flex:none; background:transparent; border-color:transparent; color:var(--mut) }
 button.icon:hover:not(:disabled) { background:var(--card2); border-color:var(--line); color:var(--fg) }
 .tiers { display:grid; grid-template-columns:repeat(2,minmax(0,220px)); gap:8px 16px; margin:8px 0 } .tiers input { width:100% }
-.teamrow { display:grid; grid-template-columns:40px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) auto; gap:8px 16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
-.teamrow:first-of-type { padding-top:0 } .teamrow + .sect { border-top:0; margin-top:8px }
+/* one grid for the whole list, so Team, Captain and Purse start at the same place in every row whatever buttons a row has */
+.teamlist { display:grid; grid-template-columns:40px minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,1fr) auto; column-gap:16px }
+.teamrow { display:grid; grid-column:1 / -1; grid-template-columns:subgrid; gap:8px 16px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line) }
+.teamrow:last-of-type { border-bottom:0 }
 .tfield { display:grid; grid-template-columns:minmax(0,1fr) 28px; column-gap:8px; align-items:center; min-width:0 }
 .tfield .tlabel { grid-column:1 / -1 } .tfield > :nth-child(2) { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left }
 .tacts { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end }
 .tacts button, .tacts .btnlike { min-height:32px; padding:4px 12px; font-size:13px }
 .addteam { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:8px; margin-top:8px; max-width:640px } .addteam input { width:100% }
 @media (max-width:900px) {
+  .teamlist { display:block }
   .teamrow { grid-template-columns:40px minmax(0,1fr) minmax(0,1fr) } .teamrow .tpurse { grid-column:2 }
   .tacts { grid-column:1 / -1; justify-content:flex-start }
 }
