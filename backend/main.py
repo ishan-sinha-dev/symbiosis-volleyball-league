@@ -361,7 +361,7 @@ def view(admin):
         teams.append(d)
     nxt = cur and (cur["bid"] + inc(cur["bid"]) if cur["team"] else S["settings"]["base"])
     return {"settings": S["settings"], "players": [{**p, "bids": len(S["bids"].get(p["id"], []))} for p in S["players"]], "log": S["log"][-30:], "teams": teams,
-            "admin": S["admin"] if admin else None, "current": cur and {**cur, "next": nxt},
+            "admin": None, "current": cur and {**cur, "next": nxt},  # the password is never sent to any screen
             "tournament": tn.view(S["tournament"], [t["id"] for t in S["teams"]]),
             "storage": {"kind": _kind(), "error": SAVE_ERROR} if admin else None,
             "undo": {"label": HIST[-1][0] if HIST else None, "redo": REDO[-1][0] if REDO else None} if admin else None,
@@ -632,8 +632,8 @@ def act(role, me, b):
             s["maxSquad"] = int(b["maxSquad"])
         if b.get("tiers"):
             s["tiers"] = b["tiers"]
-        if b.get("admin"):
-            S["admin"] = b["admin"]
+        if "admin" in b:  # nobody changes the admin password from the app, the admin included
+            fail("The admin password cannot be changed")
     elif t in ("genFixtures", "setResult", "clearResult", "tournamentSettings", "resetTournament", "setSchedule", "autoSchedule", "shiftSchedule", "swapSchedule", "pullForward", "postponeDay", "moveFirst", "setBye", "setPotm", "livePoint", "liveSetPoints", "liveEndSet", "liveUndoSet", "livePause", "liveStop", "setScores"):
         T, ids = S["tournament"], [x["id"] for x in S["teams"]]
         try:

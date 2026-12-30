@@ -216,8 +216,8 @@ export default function App() {
         <Logo size={40} /><h1>Symbiosis Volleyball League</h1><span className="chip evchip">{s.event.name}</span>
         {admin && s.undo && (
           <>
-            <button className="undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}><I c={Undo2} /> Undo<span className="ulabel">{s.undo.label || ''}</span></button>
-            <button className="undo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}><I c={Redo2} /> Redo</button>
+            <button className="undo" aria-label="Undo" disabled={!s.undo.label} title={s.undo.label ? 'Undo: ' + s.undo.label : 'Nothing to undo'} onClick={() => act({ type: 'undoLast' })}><I c={Undo2} /> <span className="btxt">Undo</span><span className="ulabel">{s.undo.label || ''}</span></button>
+            <button className="undo" aria-label="Redo" disabled={!s.undo.redo} title={s.undo.redo ? 'Redo: ' + s.undo.redo : 'Nothing to redo'} onClick={() => act({ type: 'redoLast' })}><I c={Redo2} /> <span className="btxt">Redo</span></button>
           </>
         )}
         <span className="chip">{admin ? 'Admin' : !me ? 'Spectator' : <><TeamMark t={me} size={22} /> {me.name} · Purse {inr(me.purse)}</>}</span>
@@ -1109,50 +1109,64 @@ function Admin({ s, act, token, toast, logout }) {
         <div className="actions"><button onClick={() => act({ type: 'repool' })}>Move all unsold back to pool</button></div>
       </div>
       <h3>Bid rules</h3>
-      <div className="card">
-        <div className="row">Base price <input type="number" defaultValue={s.settings.base} onBlur={e => act({ type: 'settings', base: e.target.value })} />
-          Max squad (0 = no limit) <input type="number" defaultValue={s.settings.maxSquad} onBlur={e => act({ type: 'settings', maxSquad: e.target.value })} /></div>
-        <p className="hint">Each bid rises by the step while the price is below the limit. Blank limit = no limit.</p>
-        {tiers.map((t, i) => (
-          <div className="row" key={i} style={{ marginBottom: 8 }}>
-            below <input type="number" placeholder="onwards" value={t[0] ?? ''} onChange={e => setTiers(tiers.map((x, j) => j === i ? [num(e.target.value), x[1]] : x))} />
-            step <input type="number" value={t[1]} onChange={e => setTiers(tiers.map((x, j) => j === i ? [x[0], +e.target.value] : x))} />
+      <div className="card panel">
+        <div className="fgrid">
+          <Fld label="Base price"><input type="number" defaultValue={s.settings.base} onBlur={e => act({ type: 'settings', base: e.target.value })} /></Fld>
+          <Fld label="Max squad (0 = no limit)"><input type="number" defaultValue={s.settings.maxSquad} onBlur={e => act({ type: 'settings', maxSquad: e.target.value })} /></Fld>
+        </div>
+        <div className="sect">Bid steps</div>
+        <p className="hint">Each bid rises by the step while the price is below the limit. Leave the last limit blank for no limit</p>
+        <div className="tiers">
+          <span className="tlabel">Price below</span><span className="tlabel">Step</span>
+          {tiers.map((t, i) => [
+            <input key={'l' + i} type="number" aria-label={'Limit ' + (i + 1)} placeholder="No limit" value={t[0] ?? ''} onChange={e => setTiers(tiers.map((x, j) => j === i ? [num(e.target.value), x[1]] : x))} />,
+            <input key={'s' + i} type="number" aria-label={'Step ' + (i + 1)} value={t[1]} onChange={e => setTiers(tiers.map((x, j) => j === i ? [x[0], +e.target.value] : x))} />,
+          ])}
+        </div>
+        <div className="actions"><button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save bid steps</button></div>
+      </div>
+      <h3>Teams and purses</h3>
+      <div className="card panel">
+        {s.settings.closedAt && <p className="hint">The auction has ended, so purses are locked. Reopen the auction on the Auction page to change one</p>}
+        {!s.teams.length && <p className="mut">No teams yet. Add the first one below</p>}
+        {s.teams.map(t => (
+          <div className="teamrow" key={t.id}>
+            <TeamMark t={t} size={40} />
+            <div className="tfield tfirst"><span className="tlabel">Team</span><b>{t.name}</b><button className="icon" onClick={() => edit(t, 'name')} aria-label={'Edit the name of ' + t.name}><I c={Pencil} /></button></div>
+            <div className="tfield"><span className="tlabel">Captain</span><span>{t.captain}</span><button className="icon" onClick={() => edit(t, 'captain')} aria-label={'Edit the captain of ' + t.name}><I c={Pencil} /></button></div>
+            <div className="tfield tpurse"><span className="tlabel">Purse</span><span className="num">₹{t.purse.toLocaleString('en-IN')}</span>
+              {s.settings.closedAt ? <span className="icon mut" title="The auction has ended, so purses are locked"><I c={Lock} /></span> : <button className="icon" onClick={() => edit(t, 'purse')} aria-label={'Edit the purse of ' + t.name}><I c={Pencil} /></button>}</div>
+            <div className="tacts">
+              <label className="btnlike">Upload logo<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
+              {t.logo && t.logo.startsWith('/api/') && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })}>Remove logo</button>}
+              <button className="bad" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove team</button>
+            </div>
           </div>
         ))}
-        <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
-      </div>
-      <h3>Teams, purses &amp; logins</h3>
-      {s.settings.closedAt && <p className="hint">The auction has ended, so purses are locked. Reopen the auction on the Auction page to change one</p>}
-      <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>
-        {s.teams.map(t => (
-          <tr key={t.id}>
-            <td className="row"><TeamMark t={t} size={36} />
-              <label className="btnlike">Upload<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { try { act({ type: 'team', id: t.id, logo: await shrink(f) }) } catch (x) { ask(x.message) } } }} /></label>
-              {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })} aria-label="Remove logo"><I c={X} /></button>}</td>
-            <td>{t.name} <button onClick={() => edit(t, 'name')} aria-label="Edit"><I c={Pencil} /></button></td>
-            <td>{t.captain} <button onClick={() => edit(t, 'captain')} aria-label="Edit"><I c={Pencil} /></button></td>
-            <td>₹{t.purse.toLocaleString('en-IN')} {s.settings.closedAt ? <span className="mut" title="The auction has ended, so purses are locked"><I c={Lock} /></span> : <button onClick={() => edit(t, 'purse')} aria-label="Edit"><I c={Pencil} /></button>}
-              <button className="bad" title="Remove team" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove</button></td>
-          </tr>
-        ))}
-      </tbody></table>
-        {!s.teams.length && <p className="mut">No teams yet. Add the first one below</p>}
-        <div className="fgrid one" style={{ marginTop: 12 }}>
-          <Fld label="Add a team"><span className="inline"><input placeholder="Team name" value={tn} onChange={e => setTn(e.target.value)} />
-            <input placeholder="Captain" value={tc} onChange={e => setTc(e.target.value)} />
-            <button className="pri" disabled={!tn || !tc} onClick={() => { act({ type: 'addTeam', name: tn, captain: tc }); setTn(''); setTc('') }}>Add</button></span></Fld>
+        <div className="sect">Add a team</div>
+        <div className="addteam">
+          <input placeholder="Team name" aria-label="Team name" value={tn} onChange={e => setTn(e.target.value)} />
+          <input placeholder="Captain" aria-label="Captain" value={tc} onChange={e => setTc(e.target.value)} />
+          <button className="pri" disabled={!tn || !tc} onClick={() => { act({ type: 'addTeam', name: tn, captain: tc }); setTn(''); setTc('') }}>Add team</button>
         </div>
-        <p>Admin password: <code>{s.admin}</code> <button onClick={async () => { const v = await ask('New admin password', ''); v && act({ type: 'settings', admin: v }) }} aria-label="Edit"><I c={Pencil} /></button></p>
       </div>
       <h3>Danger zone</h3>
-      <button className="bad" style={{ marginRight: 12 }} onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
-      <button className="bad" onClick={() => ask('Reset ALL sales and purses?').then(y => y && act({ type: 'resetAll' }))}>Reset auction</button>
-      <button className="bad" style={{ marginLeft: 12 }} disabled={!s.teams.length} onClick={() => ask(`Remove ALL ${s.teams.length} teams? Every bought player goes back to the pool and the captains' logins stop working.`).then(y => y && act({ type: 'removeAllTeams' }))}>Remove all teams</button>
-      <div className="sect">This event</div>
-      <p className="hint">Renaming changes only the name shown. Logins and spectator links keep working.</p>
-      <button style={{ marginBottom: 16 }} onClick={async () => { const v = await ask('New name for this event', s.event.name); v && v !== s.event.name && act({ type: 'renameEvent', name: v }) }}><I c={Pencil} /> Rename {s.event.name}</button>
-      <p className="hint">Removes {s.event.name} completely, for everybody. Other events are not touched. This cannot be undone, not even with Undo.</p>
-      <button className="bad" onClick={delEvent}><I c={Trash2} /> Delete {s.event.name}</button>
+      <div className="card panel">
+        <p className="hint">Each of these asks you to confirm first, and can be taken back with Undo</p>
+        <div className="actions">
+          <button className="bad" onClick={() => ask(`Remove ALL ${s.players.length} players? Any sales are undone and purses refunded.`).then(y => y && act({ type: 'clearPlayers' }))}>Remove all players</button>
+          <button className="bad" onClick={() => ask('Reset ALL sales and purses?').then(y => y && act({ type: 'resetAll' }))}>Reset auction</button>
+          <button className="bad" disabled={!s.teams.length} onClick={() => ask(`Remove ALL ${s.teams.length} teams? Every bought player goes back to the pool and the captains' logins stop working.`).then(y => y && act({ type: 'removeAllTeams' }))}>Remove all teams</button>
+        </div>
+      </div>
+      <h3>This event</h3>
+      <div className="card panel">
+        <p className="hint">Renaming changes only the name shown. Logins and spectator links keep working</p>
+        <div className="actions"><button onClick={async () => { const v = await ask('New name for this event', s.event.name); v && v !== s.event.name && act({ type: 'renameEvent', name: v }) }}><I c={Pencil} /> Rename {s.event.name}</button></div>
+        <div className="sect">Delete event</div>
+        <p className="hint">Removes {s.event.name} completely, for everybody. Other events are not touched. This cannot be undone, not even with Undo</p>
+        <div className="actions"><button className="bad" onClick={delEvent}><I c={Trash2} /> Delete {s.event.name}</button></div>
+      </div>
     </>
   )
 }

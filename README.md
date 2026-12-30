@@ -147,7 +147,7 @@ symbiosis-volleyball-league/
 |---|---|
 | Permissions | Every action is checked on the server, so view-only roles cannot change anything even by sending requests by hand |
 | Sessions | Admin logins get a random 128-bit token issued by the server |
-| Admin password | Set through the `ADMIN_PASSWORD` environment variable, never committed |
+| Admin password | Set through the `ADMIN_PASSWORD` environment variable, never committed, never sent to any screen, and not changeable from the app |
 | Database access | The Neon connection string stays on the server and never reaches the browser |
 | Personal data | Email, phone, PRN and similar columns are dropped on import and never stored |
 | Cross-origin requests | Only the page hosts listed in `CORS_ORIGINS` may call the server |
@@ -281,7 +281,8 @@ Every match has a date and time, grouped by day for everyone.
 ### Admin tools
 
 - **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log, resets, ending or reopening the auction and removing all teams. Renaming and deleting an event are not undoable. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
-- **Teams.** Edit team names, captains and purses; add a team with its captain or remove one (its players return to the pool); and upload a team logo. Purses cannot be edited once the auction has ended. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
+- **Admin password.** It cannot be changed from the app by anyone, the admin included, and it is never shown on any screen.
+- **Teams.** Each team is one row with its name, captain and purse, each with its own edit button, plus **Upload logo** and **Remove team**; on a phone the row stacks. Add a team with its captain, or remove one (its players return to the pool). Purses cannot be edited once the auction has ended. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
 - **Rules.** Edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log.** Empties the live log only; sales, purses and results are untouched.
 - **Reset.** Reset the auction or reset the tournament, each behind a confirmation. Resetting the auction returns every player to the pool, restores the purses, reopens an ended auction and clears the unsold-twice marks.

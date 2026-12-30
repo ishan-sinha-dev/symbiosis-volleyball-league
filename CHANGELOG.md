@@ -3,6 +3,8 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Admin password is locked:** nobody, the admin included, can change it from the app, and it is no longer shown on the Admin page or sent to any screen.
+- **Admin page layout:** bid rules, teams, the danger zone and the event tools are aligned panels on a laptop and stack cleanly on a phone; team rows replace the cramped table, button labels no longer break mid-word, and Undo and Redo are icons on a phone.
 - **New event asks for the user ID too:** the form has three boxes (event name, user ID, password), and the server checks the admin user ID as well as the password.
 - **Neon is the only database:** with the data moved, Supabase support, its settings and its set-up script are removed from the code.
 - **Neon storage:** the saved data can live in Neon (Postgres): set `DATABASE_URL` and the server creates its table, copies everything across from Supabase once if that is still configured, and from then on uses only Neon. Logins and the admin password move with the data. Supabase remains supported.
