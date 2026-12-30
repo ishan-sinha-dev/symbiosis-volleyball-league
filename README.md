@@ -44,6 +44,7 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | End auction | The admin ends the auction from the Auction page; the date and time are shown and bidding and selling stop |
 | Call a player | The auctioneer picks any player to put on the block, or draws one at random |
 | Unsold twice | A player who goes unsold twice stays unsold and never returns to the block |
+| Locked purses | Once the auction has ended, purses cannot be changed until it is reopened |
 | Standings | Live points table with editable scoring and tie-breakers |
 | Fixtures | One-click single round robin (28 matches in 7 rounds for 8 teams) |
 | Playoffs | IPL style, two semi-finals and a Final, or a straight Final, drawn as a live qualifier graph |
@@ -55,6 +56,8 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | Undo / redo | The last 50 admin changes can be taken back or restored |
 | Player import | Excel, CSV or a shared Google Sheet link; private columns are never stored |
 | Roles | Admin (full control), team captain and spectator (view only) |
+| Event management | Create, rename or delete an event; add, remove or clear teams |
+| Phone friendly | Every screen fits a phone without sideways scrolling |
 | Health endpoint | `GET /api/health` reports where data is saved and whether saving works |
 
 Each feature is described in detail in the [User guide](#user-guide).
@@ -95,6 +98,7 @@ Visitor's browser ──► Vercel   (the web page: always on, opens instantly)
 - **Vercel** serves only the web page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen.
 - **Render** runs the server. It can also serve the page itself, so a separate page host is optional.
 - **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
+- **Speed.** After a bid or a sale, every screen is updated first and the save to Supabase follows in the background. Uploaded team logos are sent as addresses the browser caches, not inside every update.
 
 ## Project Structure
 
@@ -114,6 +118,7 @@ symbiosis-volleyball-league/
 │       ├── Boot.jsx      # Start-up check and the bouncing-volleyball loaders
 │       ├── main.jsx      # Entry point
 │       └── style.css     # Styling
+├── .github/CODEOWNERS    # Who must approve changes to the license and this file
 ├── requirements.txt      # Python dependencies
 ├── render.yaml           # Render service definition
 ├── CHANGELOG.md          # What was built, in order
@@ -133,6 +138,7 @@ symbiosis-volleyball-league/
 | GET | `/api/events` | Token | Live feed of the event's state (Server-Sent Events) |
 | POST | `/api/act` | Token | Every action (bid, sell, import, result, schedule, undo ...), chosen by its `type` |
 | GET | `/api/bids/{pid}` | Token | Full bid history of one player |
+| GET | `/api/logo/{event}/{team_id}` | None | An uploaded team logo as an image the browser can cache |
 | GET | `/api/health` | None | Where data is saved, whether saving works, and the accepted `cors` list |
 
 ## Security
@@ -148,6 +154,7 @@ symbiosis-volleyball-league/
 | Sheet import | Only the sheet id is taken from a Google Sheets link; arbitrary URLs are never fetched |
 | Uploads | Team logos must be images within a size limit |
 | Data safety | On Render the server refuses to start without working Supabase storage, so data is never silently lost |
+| Destructive actions | Deleting an event needs the admin password again, and the last event cannot be deleted |
 
 ## User guide
 
@@ -160,6 +167,7 @@ The first screen lists the events (for example SVL 26 and SVL 27). Each event is
 - **Existing data.** Everything already saved belongs to the first event, so nothing is lost; older logins and spectator links keep working.
 - **Spectator links.** `https://<your-site>/#watch` opens the first event and `https://<your-site>/#watch/svl27` opens another (the id is the event name in lower case without spaces).
 - **Isolation.** Live updates, undo and saving never mix events.
+- **Rename or delete.** The admin can rename an event or delete it for good from the Admin tab (see [Admin tools](#admin-tools)).
 
 ### Roles and login
 
@@ -201,7 +209,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Import** from an Excel workbook, a CSV, or a shared Google Sheet link (see [Importing players](#importing-players)).
 - **Players tab.** Searchable cards filtered by pool / sold / unsold, with every sheet column shown except private ones.
 - **Photos** from the Drive links in the sheet, with initials as a fallback (see [Player photos](#player-photos)).
-- **Admin tools.** Delete any player (a sale is refunded), remove all players, or add one player.
+- **Admin tools.** Delete any player (a sale is refunded), remove all players, or add one player. After the auction has ended, sold players cannot be deleted until it is reopened.
 
 ### Importing players
 
@@ -228,7 +236,7 @@ The **Tournament** tab is visible to everyone and editable only by the admin.
 
 #### Standings and fixtures
 
-- **Standings.** A live table with played, won, lost, sets won and lost, set difference and points. Default scoring is **2 points per match won, +1 per set won, −1 per set lost** (editable). Ties are broken by matches won, then set difference, then sets won.
+- **Standings.** A live table with played, won, lost, sets won and lost, set difference and points. Default scoring is **2 points per match won, +1 per set won, −1 per set lost** (editable). Ties are broken by matches won, then set difference, then sets won. On a phone the sets won and sets lost columns are hidden so the difference and points stay on screen.
 - **Fixtures and results.** One click creates a single round robin, in which every team plays every other team once (28 matches in 7 rounds for 8 teams). The admin enters each match as sets won. League matches are best of 3, sets to 15. Knockout matches that have a date also appear here under their day (for example 11 Oct).
 - **Format view.** The current rules written out from the settings.
 
@@ -257,7 +265,7 @@ The **Tournament** tab is visible to everyone and editable only by the admin.
 #### Player of the Match
 
 - **Award.** The admin picks the player from a dropdown of the two teams in that match (captain plus every player bought), on any league or knockout match. It saves as soon as it is chosen and shows for everyone on the match card, in the schedule and on the qualifier graph.
-- **Leaderboard.** A **Player of the match** view in the Tournament tab ranks players by awards (ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks.
+- **Leaderboard.** A **Player of the match** view in the Tournament tab ranks players by awards (ties share a place) with their team and the matches they won it in. It builds itself from the names the admin picks. On a phone it shows the rank, player and number of awards.
 
 #### Schedule
 
@@ -272,11 +280,11 @@ Every match has a date and time, grouped by day for everyone.
 
 ### Admin tools
 
-- **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log and resets. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
-- **Teams.** Edit team names, captains and purses; add a team with its captain or remove one (its players return to the pool); and upload a team logo. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
+- **Undo / redo.** **Undo** in the header (on every screen) takes back the last admin change and shows what it will undo; **Redo** puts it back. It covers bids, sales, assigning or deleting players, imports, results, schedule moves, swaps, clearing the log, resets, ending or reopening the auction and removing all teams. Renaming and deleting an event are not undoable. The last 50 changes are kept while the server is running; the list is cleared if the server restarts or sleeps. Logins and the admin password are never rolled back.
+- **Teams.** Edit team names, captains and purses; add a team with its captain or remove one (its players return to the pool); and upload a team logo. Purses cannot be edited once the auction has ended. Default logos for four teams ship in `web/public/teams/`. Adding or removing a team needs the tournament to be reset first, because fixtures are built from the team list. The login page adapts automatically.
 - **Rules.** Edit bid steps, base price, squad limit, tournament scoring and set formats.
 - **Clear log.** Empties the live log only; sales, purses and results are untouched.
-- **Reset.** Reset the auction or reset the tournament, each behind a confirmation.
+- **Reset.** Reset the auction or reset the tournament, each behind a confirmation. Resetting the auction returns every player to the pool, restores the purses, reopens an ended auction and clears the unsold-twice marks.
 - **Remove all teams.** Clears the team list in one step: every bought player returns to the pool and the captains' logins stop working. It needs the tournament to be reset first and no player on the block, and it can be undone.
 - **Rename event.** Changes only the name shown; logins and spectator links keep working.
 - **Delete event.** Removes the event for good (players, bids, purses, results and schedule) after the admin password is entered again. Everybody watching it returns to the first screen. The last remaining event cannot be deleted, and this cannot be undone.
