@@ -8,7 +8,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.8
-      - key: SUPABASE_URL
+      - key: DATABASE_URL        # the Neon connection string; when set, Supabase is not used
+        sync: false
+      - key: SUPABASE_URL        # only needed until the data has moved to Neon
         sync: false
       - key: SUPABASE_SERVICE_KEY
         sync: false

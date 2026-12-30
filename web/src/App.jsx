@@ -234,7 +234,7 @@ export default function App() {
       <Dialog />
       {(busy > 0 || offline) && <div className="loadpill" role="status"><Ball size={26} />{offline ? 'Reconnecting…' : 'Working…'}</div>}
       {admin && s.storage && (s.storage.error || (s.storage.kind === 'file' && !/^(localhost|127\.)/.test(location.hostname))) && (
-        <div className="storebar"><I c={TriangleAlert} /> {s.storage.error ? `Data is not being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect Supabase (see the README).'}</div>
+        <div className="storebar"><I c={TriangleAlert} /> {s.storage.error ? `Data is not being saved: ${s.storage.error}` : 'Data is saved only on this server\'s own disk and will be lost when it restarts. Connect a database (see the README)'}</div>
       )}
       {toast && <div className={'toast ' + (toast.ok ? 'good' : 'badt')} role="status" onClick={() => setToast(null)}><I c={toast.ok ? Check : TriangleAlert} /> {toast.m}</div>}
       {flash && (

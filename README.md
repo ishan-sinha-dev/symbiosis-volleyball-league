@@ -11,7 +11,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-7-646CFF?logo=vite&logoColor=white)
 ![Live updates](https://img.shields.io/badge/Live_updates-Server--Sent_Events-FF6F00)
-![Supabase](https://img.shields.io/badge/Data-Supabase-3ECF8E?logo=supabase&logoColor=white)
+![Neon](https://img.shields.io/badge/Data-Neon_Postgres-00E599?logo=postgresql&logoColor=white)
 ![Frontend](https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&logoColor=white)
 ![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?logo=render&logoColor=black)
 
@@ -58,7 +58,7 @@ Each season is a separate **event** (for example SVL 26 and SVL 27) with its own
 | Roles | Admin (full control), team captain and spectator (view only) |
 | Event management | Create, rename or delete an event; add, remove or clear teams |
 | Phone friendly | Every screen fits a phone without sideways scrolling |
-| Health endpoint | `GET /api/health` reports where data is saved and whether saving works |
+| Health endpoint | `GET /api/health` reports where data is saved (`neon`, `supabase` or a local file) and whether saving works |
 
 Each feature is described in detail in the [User guide](#user-guide).
 
@@ -78,7 +78,8 @@ Each feature is described in detail in the [User guide](#user-guide).
 
 **Data**
 
-- Supabase
+- Neon (serverless Postgres), reached with the `pg8000` driver
+- Supabase is still supported as an alternative
 
 **Infrastructure**
 
@@ -92,13 +93,14 @@ Visitor's browser ──► Vercel   (the web page: always on, opens instantly)
         │
         └──────────► Render    (the server: auction + tournament logic, live feed)
                          │
-                         └───► Supabase  (the saved data)
+                         └───► Neon      (the saved data)
 ```
 
 - **Vercel** serves only the web page. While the free Render server wakes up, the page shows a bouncing volleyball instead of a blank screen.
 - **Render** runs the server. It can also serve the page itself, so a separate page host is optional.
-- **Supabase** keeps all data, so nothing is lost when Render sleeps or restarts.
-- **Speed.** After a bid or a sale, every screen is updated first and the save to Supabase follows in the background. Uploaded team logos are sent as addresses the browser caches, not inside every update.
+- **Neon** keeps all data in one Postgres table, so nothing is lost when Render sleeps or restarts. The server creates the table by itself. Set `DATABASE_URL` to the Neon connection string; without it the server uses Supabase (`SUPABASE_URL` and `SUPABASE_SERVICE_KEY`) if those are set.
+- **Moving from Supabase.** On the first start with both configured and Neon still empty, every saved row is copied from Supabase to Neon once. After that Supabase is never read or written, and its two settings can be removed.
+- **Speed.** After a bid or a sale, every screen is updated first and the save to the database follows in the background. Uploaded team logos are sent as addresses the browser caches, not inside every update.
 
 ## Project Structure
 
@@ -108,7 +110,8 @@ symbiosis-volleyball-league/
 │   ├── main.py           # FastAPI app: logins, auction rules, import, live feed, undo, bid history, storage
 │   └── tournament.py     # Round-robin fixtures, standings, playoffs, schedule, swaps (pure functions)
 ├── database/
-│   └── supabase.sql      # One-time database table
+│   ├── neon.sql          # The table (made automatically on Neon; here for reference)
+│   └── supabase.sql      # One-time table set-up, only if Supabase is used
 ├── test/                 # Automated tests
 ├── web/
 │   ├── public/           # League logo and default team logos
@@ -148,12 +151,12 @@ symbiosis-volleyball-league/
 | Permissions | Every action is checked on the server, so view-only roles cannot change anything even by sending requests by hand |
 | Sessions | Admin logins get a random 128-bit token issued by the server |
 | Admin password | Set through the `ADMIN_PASSWORD` environment variable, never committed |
-| Database key | The Supabase service_role key stays on the server and never reaches the browser |
+| Database access | The Neon connection string (or the Supabase service_role key) stays on the server and never reaches the browser |
 | Personal data | Email, phone, PRN and similar columns are dropped on import and never stored |
 | Cross-origin requests | Only the page hosts listed in `CORS_ORIGINS` may call the server |
 | Sheet import | Only the sheet id is taken from a Google Sheets link; arbitrary URLs are never fetched |
 | Uploads | Team logos must be images within a size limit |
-| Data safety | On Render the server refuses to start without working Supabase storage, so data is never silently lost |
+| Data safety | On Render the server refuses to start without a database it can write to, so data is never silently lost |
 | Destructive actions | Deleting an event needs the admin password again, and the last event cannot be deleted |
 
 ## User guide
