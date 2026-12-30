@@ -103,7 +103,10 @@ function Login({ onLogin }) {
       <span className="mut">Choose the event</span>
       {!events && !err && <div className="inlineload"><Ball size={36} /> Loading events…</div>}
       <div className="evlist">
-        {[...(events || [])].reverse().map((e, i) => <button key={e.id} className={i === 0 ? 'ongoing' : ''} onClick={() => setEv(e)}>{i === 0 && <span className="ongoingtag"><i className="dot" />Ongoing</span>}<b>{e.name}</b><small className="mut">{e.teams} teams · {e.players} players</small></button>)}
+        {(list => { const live = list.find(e => !e.ended)   // the newest event whose tournament has not ended is the ongoing one; there may be none
+          return list.map(e => <button key={e.id} className={e === live ? 'ongoing' : ''} onClick={() => setEv(e)}>
+            {e === live ? <span className="ongoingtag"><i className="dot" />Ongoing</span> : e.ended ? <span className="endedtag">Ended {new Date(e.ended * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span> : null}
+            <b>{e.name}</b><small className="mut">{e.teams} teams · {e.players} players</small></button>) })([...(events || [])].reverse())}
       </div>
       <button className="choice admin" onClick={() => setMk(o => !o)} style={{ width: '100%' }}>
         <Icon d={ICONS.lock} /><h3>New event</h3><p>Admin only. Starts a fresh event with no players, bids, results or schedule.</p><span className="cta">{mk ? 'Cancel ‹' : 'Create ›'}</span>

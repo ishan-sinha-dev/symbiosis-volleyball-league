@@ -3,6 +3,7 @@
 Designed and built by Ishan Sinha (Batch 23-27).
 
 ## Latest
+- **Ended events on the first screen:** an event whose tournament has ended shows "Ended" with the date, and only an event still running is tagged Ongoing.
 - **Choose the tournament's end date:** the End tournament confirmation has a date and time box, so a tournament closed after the event shows the day it really finished.
 - **End tournament:** a button in the Admin tab closes the tournament; everyone sees the date and time, and results, scores and the schedule are final until the admin reopens it.
 - **Import players panel:** the three import sources sit side by side on a laptop and stack on a phone, with matching input and button widths; adding one player and moving unsold players back are in their own Players panel.

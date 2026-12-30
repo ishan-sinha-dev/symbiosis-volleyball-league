@@ -236,6 +236,7 @@ input.score { width:56px; text-align:center; font-family:var(--mono) }
 /* the newest event carries the accent and a live dot, so everybody knows where to click */
 .evlist button.ongoing { border-color:var(--acc) }
 .ongoingtag { display:inline-flex; align-items:center; font-size:12px; font-weight:500; color:var(--acc) }
+.endedtag { font-size:12px; line-height:16px; color:var(--mut) }
 
 /* live set scoring */
 .setline { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px }

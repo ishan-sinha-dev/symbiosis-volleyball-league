@@ -793,7 +793,9 @@ def health():
 
 @app.get("/api/event-list")  # public: the first screen lists the events
 def event_list():
-    return [{"id": m["id"], "name": m["name"], "teams": len(EVENTS[m["id"]]["teams"]), "players": len(EVENTS[m["id"]]["players"])} for m in META]
+    # "ended": when that event's tournament was ended (None while it is still running), so the first screen can tell a finished event from the ongoing one
+    return [{"id": m["id"], "name": m["name"], "teams": len(EVENTS[m["id"]]["teams"]), "players": len(EVENTS[m["id"]]["players"]),
+             "ended": EVENTS[m["id"]]["tournament"].get("endedAt")} for m in META]
 
 
 @app.post("/api/event/new")  # the admin starts a fresh event (SVL 27): no players, bids, results or schedule

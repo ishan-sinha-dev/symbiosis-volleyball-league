@@ -28,6 +28,8 @@ t0 = int(time.time())
 r = A(type="endTournament")
 ok("the admin ends the tournament and the time is recorded", r.status_code == 200 and t0 <= T()["endedAt"] <= t0 + 5)
 ok("everyone is told when it ended", main.view(False)["tournament"]["endedAt"] == T()["endedAt"])
+main.EVENTS[main._cur_id()] = main.S                             # the first screen reads the event list, as on the live server
+ok("the first screen is told the event has ended", c.get("/api/event-list").json()[0]["ended"] == T()["endedAt"])
 ok("it cannot be ended twice", A(type="endTournament").status_code == 400)
 for typ, kw in [("setResult", {"match": second, "sa": 2, "sb": 1}), ("clearResult", {"match": first}), ("setPotm", {"match": first, "name": "X"}), ("genFixtures", {}),
                 ("resetTournament", {}), ("autoSchedule", {"start": "2026-10-08T17:00", "minutes": 20, "perDay": 10}), ("livePoint", {"match": second, "side": "a", "delta": 1}),
@@ -38,6 +40,7 @@ ok("ended: the saved result is untouched", T()["matches"][0]["sa"] == 2 and T()[
 ok("ended: the auction and players can still be managed", A(type="addPlayer", name="Late").status_code == 200)
 ok("a captain cannot reopen it", A(cap, type="reopenTournament").status_code == 400 and T()["endedAt"])
 ok("the admin reopens it", A(type="reopenTournament").status_code == 200 and T()["endedAt"] is None and A(type="setResult", match=second, sa=2, sb=1).status_code == 200)
+ok("after reopening, the first screen shows it as running again", c.get("/api/event-list").json()[0]["ended"] is None)
 ok("reopening an open tournament is refused", A(type="reopenTournament").status_code == 400)
 A(type="endTournament"); A(type="undoLast")
 ok("Undo takes back ending the tournament", T()["endedAt"] is None)
