@@ -61,7 +61,9 @@ main > h3:first-child { margin-top:0 }
 .stats { display:flex; gap:12px; flex-wrap:wrap; margin:0 0 16px }
 .stat { flex:1; min-width:112px; display:flex; flex-direction:column-reverse; gap:4px; padding:12px 16px; border-radius:12px; background:var(--card); border:1px solid var(--line) }
 .stat b { display:block; font:500 28px/1 var(--mono) } .stat span { font-size:12px; line-height:16px; color:var(--mut) }
-.card .stats { gap:8px } .card .stat { background:var(--card2); border-color:transparent; border-radius:8px; padding:8px 12px; min-width:0 } .card .stat b { font-size:16px !important; line-height:20px }
+/* inside a team card the figures are rows (label left, amount right), so a long amount never breaks mid-word */
+.card .stats { flex-direction:column; gap:4px } .card .stat { flex:none; flex-direction:row-reverse; justify-content:space-between; align-items:baseline; gap:12px; background:var(--card2); border-color:transparent; border-radius:8px; padding:8px 12px; min-width:0 }
+.card .stat b { font-size:14px !important; line-height:20px; text-align:right; overflow-wrap:normal } .card .stat span { flex:none }
 .purse { font:500 20px/28px var(--mono); margin-top:8px }
 .soldto { margin-top:8px; color:var(--sec) }
 
@@ -255,7 +257,11 @@ input.score { width:56px; text-align:center; font-family:var(--mono) }
 .byerow { margin-top:8px; gap:8px } .byerow button { font-size:13px; min-height:28px; padding:4px 8px }
 
 @media (max-width:640px) {
-  header { padding:8px 16px; min-height:56px } header h1 { font-size:14px; flex-basis:100% }
+  header { padding:8px 16px; min-height:56px; gap:8px 12px } header h1 { font-size:14px; flex:1 1 calc(100% - 64px); min-width:0 }  /* logo and name share the first row, the chips take the second */
+  /* tables keep what matters on a phone without sideways scrolling: points for the standings, awards for player of the match */
+  .std th, .std td { padding:8px 4px } .std td:nth-child(2), .std th:nth-child(2) { white-space:normal }
+  .std:not(.potmtable) th:nth-child(6), .std:not(.potmtable) td:nth-child(6), .std:not(.potmtable) th:nth-child(7), .std:not(.potmtable) td:nth-child(7) { display:none }
+  .potmtable th:nth-child(3), .potmtable td:nth-child(3), .potmtable th:nth-child(5), .potmtable td:nth-child(5) { display:none }
   main { padding:16px 16px 40px } .menu { display:inline-flex; margin:12px 16px 0 }
   nav { display:none; flex-direction:column; padding:8px 16px; border-bottom:0 } nav.open { display:flex } nav button { justify-content:flex-start; box-shadow:none }
   nav button.on { box-shadow:inset 2px 0 0 var(--acc) }
