@@ -27,7 +27,7 @@ async function post(url, body) {
 
 const Logo = ({ size = 40 }) => <img className="logo" src="/logo.webp" alt="Symbiosis Volleyball League" width={size} height={size} style={{ width: size, height: size }} />
 const TeamMark = ({ t, size = 40 }) => t.logo
-  ? <img className="logo" src={t.logo} alt="" width={size} height={size} style={{ width: size, height: size }} />
+  ? <img className="logo" src={t.logo.startsWith('/api/') ? API + t.logo : t.logo} alt="" width={size} height={size} style={{ width: size, height: size }} />
   : <Avatar name={t.name} cls="sm" size={size} />
 // shrink an uploaded image to <=220px and return a webp data URL
 const shrink = file => new Promise((ok, no) => {

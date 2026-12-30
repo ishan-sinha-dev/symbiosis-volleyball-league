@@ -41,3 +41,32 @@ del os.environ["RENDER"]; main.check_storage()                  # local file mod
 from fastapi.testclient import TestClient
 h = TestClient(main.app).get("/api/health").json(); assert h["storage"].startswith("file") and h["saveError"] is None
 print("storage ok")
+
+# a bid or a sale must not wait for the database: the action answers at once and the save follows in the background
+import tempfile, time
+main.FILE = os.path.join(tempfile.mkdtemp(), "s.json"); main.S = main.fresh(); db.clear()
+def slow(method, query="", body=None, prefer=None):
+    time.sleep(0.5); return fake(method, query, body, prefer)
+main.SB_URL, main._sb = "https://x.supabase.co", slow
+c = TestClient(main.app)
+adm = c.post("/api/login", json={"user": "admin", "pass": "admin123"}).json()["token"]
+t0 = time.time()
+assert c.post("/api/act", json={"token": adm, "type": "addPlayer", "name": "Fast One"}).status_code == 200
+assert c.post("/api/act", json={"token": adm, "type": "addPlayer", "name": "Fast Two"}).status_code == 200
+assert time.time() - t0 < 0.4, "actions waited for the database"
+main.flush(); assert [p["name"] for p in db[1]["players"]] == ["Fast One", "Fast Two"]   # and nothing is lost: the newest state is what gets written
+main._sb = boom
+c.post("/api/act", json={"token": adm, "type": "addPlayer", "name": "Three"}); main.flush()
+assert "network down" in main.SAVE_ERROR                         # a background failure is still reported
+main._sb = fake; main.save(); assert main.SAVE_ERROR == "" and len(db[1]["players"]) == 3
+main.SB_URL = ""
+
+# uploaded logos travel as a short address, not inside every live update
+px = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+assert c.post("/api/act", json={"token": adm, "type": "team", "id": "aces", "logo": px}).status_code == 200
+main.EVENTS[main._cur_id()] = main.S                             # the picture is looked up by event, as on the live server
+url = next(t["logo"] for t in main.view(False)["teams"] if t["id"] == "aces")
+assert url.startswith("/api/logo/") and "base64" not in json.dumps(main.view(False)["teams"])
+r = c.get(url); assert r.status_code == 200 and r.headers["content-type"] == "image/png" and r.content[:4] == b"\x89PNG"
+assert c.get("/api/logo/nope/aces").status_code == 404
+print("background save + logo ok")

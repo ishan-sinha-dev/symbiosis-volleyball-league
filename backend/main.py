@@ -1,8 +1,8 @@
 """Symbiosis Volleyball League auction. (c) Ishan Sinha, Batch 23-27. All rights reserved."""
-import asyncio, collections.abc, contextvars, copy, csv, io, json, os, re, secrets, threading, time
+import asyncio, base64, collections.abc, contextvars, copy, csv, hashlib, io, json, os, re, secrets, threading, time
 import tournament as tn
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -80,21 +80,63 @@ def _row():
     return next((m["row"] for m in META if m["id"] == _cur_id()), 1) if isinstance(S, _Cur) else 1
 
 
-def _write(row, data, path):
-    global SAVE_ERROR
-    if SB_URL:
+# Supabase writes go through one background writer, so a bid or a sale never waits for the database:
+# the screens update first and the save follows a moment later. Only the newest state of each row is written.
+_PENDING = {}                      # row -> copy of the newest state still to be written
+_SAVING = threading.Condition()
+_BUSY = False
+_WRITER = None
+
+
+def _writer():
+    global SAVE_ERROR, _BUSY
+    while True:
+        with _SAVING:
+            while not _PENDING:
+                _SAVING.wait()
+            row = next(iter(_PENDING))
+            data = _PENDING.pop(row)
+            _BUSY = True
         try:
             _sb("POST", "?on_conflict=id", [{"id": row, "data": data}], prefer="resolution=merge-duplicates")
-            SAVE_ERROR = ""
+            err = ""
         except Exception as e:  # keep the live auction running from memory; the next action retries the save
-            SAVE_ERROR = str(e)[:300]
+            err = str(e)[:300]
             print("Supabase save failed:", e)
+        with _SAVING:
+            changed, SAVE_ERROR, _BUSY = err != SAVE_ERROR, err, False
+            _SAVING.notify_all()
+        if changed:
+            _storage_changed()
+
+
+def _storage_changed():  # replaced further down, once the live feed exists: tells the admins that saving broke or works again
+    pass
+
+
+def flush(timeout=20):
+    """Wait until everything queued has been written (or has failed)."""
+    with _SAVING:
+        _SAVING.wait_for(lambda: not _PENDING and not _BUSY, timeout)
+
+
+def _write(row, data, path, wait=True):
+    global _WRITER
+    if SB_URL:
+        with _SAVING:
+            _PENDING[row] = copy.deepcopy(data)  # a copy, so later changes cannot alter what is being written
+            if _WRITER is None or not _WRITER.is_alive():
+                _WRITER = threading.Thread(target=_writer, daemon=True)
+                _WRITER.start()
+            _SAVING.notify_all()
+        if wait:
+            flush()
     else:
         json.dump(data, open(path, "w"))
 
 
-def save():
-    _write(_row(), _real(), _file(_row()))
+def save(wait=True):
+    _write(_row(), _real(), _file(_row()), wait)
 
 
 def save_meta():
@@ -242,7 +284,9 @@ DEFAULT_LOGOS = os.path.join(ROOT, "web", "dist", "teams")
 
 
 def logo_of(t):  # the admin's upload wins; otherwise a default logo shipped in web/public/teams/<team id>.webp
-    return t.get("logo") or (f"/teams/{t['id']}.webp" if os.path.exists(os.path.join(DEFAULT_LOGOS, t["id"] + ".webp")) else "")
+    if t.get("logo"):  # sent as a short address, not the image itself, so a live update stays small; the address changes when the logo does
+        return f"/api/logo/{_cur_id()}/{t['id']}?v={hashlib.md5(t['logo'].encode()).hexdigest()[:10]}"
+    return f"/teams/{t['id']}.webp" if os.path.exists(os.path.join(DEFAULT_LOGOS, t["id"] + ".webp")) else ""
 
 
 def keep_bids(cur):
@@ -271,12 +315,30 @@ def view(admin):
 
 
 clients = set()  # (asyncio.Queue, is_admin, event id)
+LOOP = None      # the server's event loop, so other threads can hand it live updates
+
+
+def _send(q, text):
+    if LOOP and LOOP.is_running():
+        LOOP.call_soon_threadsafe(q.put_nowait, text)  # wakes the live feed at once, from any thread
+    else:
+        q.put_nowait(text)
 
 
 def push():  # only the viewers of the event that changed
-    for q, adm, eid in clients:
+    for q, adm, eid in list(clients):
         if eid == _cur_id():
-            q.put_nowait(json.dumps(view(adm)))
+            _send(q, json.dumps(view(adm)))
+
+
+def _storage_changed():  # saving broke or recovered: show (or clear) the admin's warning bar without waiting for the next action
+    for q, adm, eid in list(clients):
+        if adm:
+            tok = CTX.set(eid)
+            try:
+                _send(q, json.dumps(view(True)))
+            finally:
+                CTX.reset(tok)
 
 
 def fail(m):
@@ -569,6 +631,20 @@ def bids(pid: str, token: str):
             "bids": [{"team": b[0], "amount": b[1], "t": b[2] if len(b) > 2 else None} for b in S["bids"].get(pid, []) + live]}
 
 
+@app.get("/api/logo/{event}/{team_id}")  # an uploaded team logo as a picture the browser can keep (its address changes when the logo does)
+def team_logo(event: str, team_id: str):
+    t = next((t for t in EVENTS.get(event, {}).get("teams", []) if t["id"] == team_id), None)
+    m = t and re.fullmatch(r"data:(image/(?!svg)[\w.+-]+);base64,(.+)", t.get("logo") or "", re.S)
+    if not m:
+        raise HTTPException(404, "No logo")
+    return Response(base64.b64decode(m.group(2)), media_type=m.group(1), headers={"Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff"})
+
+
+@app.on_event("shutdown")
+def _flush_on_exit():  # Render stops the server when it sleeps or redeploys: finish any save still in the queue first
+    flush()
+
+
 @app.get("/api/health")  # open in a browser to see where data is saved and whether saving works
 def health():
     return {"storage": "supabase" if SB_URL else "file (local state.json)", "saveError": SAVE_ERROR or None, "players": len(S["players"]), "teams": len(S["teams"]), "cors": _origins, "events": len(META)}
@@ -642,6 +718,8 @@ def who(tok):  # "<event>:<random>" (or "<event>:viewer"); a token with no event
 
 @app.get("/api/events")
 async def events(token: str):
+    global LOOP
+    LOOP = asyncio.get_running_loop()
     a = who(token)
     q = asyncio.Queue()
     c = (q, a["role"] == "admin", _cur_id())
@@ -722,9 +800,9 @@ def do(b: dict):
                 HIST.append((LABELS.get(t, t), before))
                 del HIST[:-50]
                 REDO.clear()
+        push()  # every screen updates first ...
         if t not in QUIET:
-            save()
-        push()
+            save(wait=False)  # ... and the save follows in the background
     return {"msg": msg} if msg else {}
 
 
