@@ -1121,6 +1121,7 @@ function Admin({ s, act, token, toast, logout }) {
         <button className="pri" onClick={() => act({ type: 'settings', tiers })}>Save tiers</button>
       </div>
       <h3>Teams, purses &amp; logins</h3>
+      {s.settings.closedAt && <p className="hint">The auction has ended, so purses are locked. Reopen the auction on the Auction page to change one</p>}
       <div className="card"><table><thead><tr><th>Logo</th><th>Team</th><th>Captain</th><th>Purse</th></tr></thead><tbody>
         {s.teams.map(t => (
           <tr key={t.id}>
@@ -1129,7 +1130,7 @@ function Admin({ s, act, token, toast, logout }) {
               {t.logo && <button onClick={() => act({ type: 'team', id: t.id, logo: '' })} aria-label="Remove logo"><I c={X} /></button>}</td>
             <td>{t.name} <button onClick={() => edit(t, 'name')} aria-label="Edit"><I c={Pencil} /></button></td>
             <td>{t.captain} <button onClick={() => edit(t, 'captain')} aria-label="Edit"><I c={Pencil} /></button></td>
-            <td>₹{t.purse.toLocaleString('en-IN')} <button onClick={() => edit(t, 'purse')} aria-label="Edit"><I c={Pencil} /></button>
+            <td>₹{t.purse.toLocaleString('en-IN')} {s.settings.closedAt ? <span className="mut" title="The auction has ended, so purses are locked"><I c={Lock} /></span> : <button onClick={() => edit(t, 'purse')} aria-label="Edit"><I c={Pencil} /></button>}
               <button className="bad" title="Remove team" onClick={() => ask(`Remove ${t.name}? Its players go back to the pool.`).then(y => y && act({ type: 'removeTeam', id: t.id }))}>Remove</button></td>
           </tr>
         ))}

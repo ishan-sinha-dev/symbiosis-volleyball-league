@@ -190,6 +190,7 @@ Every action is checked on the server, so view-only roles cannot change anything
 - **Ending the auction.** While nobody is on the block, the admin presses **End auction** on the Auction page and confirms.
   - Everyone then sees "The auction has ended" with the date and time it was closed, and a **Go to Tournament** button.
   - The server refuses bidding, drawing, calling, selling, assigning and releasing. Purses, squads, highest bids and the log stay visible.
+  - **Purses are locked, for the admin too.** A purse cannot be edited, and a sold player cannot be deleted (that would refund the price), until the auction is reopened.
   - The admin can still manage players, teams and the tournament, and can press **Reopen auction** on the same page. Ending the auction can also be undone.
 - **Celebration.** A full-screen Sold / Unsold overlay with confetti on every connected device.
 - **Team boxes.** Each team's captain, purse left, amount spent and every player bought with the price paid.

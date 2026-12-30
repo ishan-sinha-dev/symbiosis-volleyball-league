@@ -503,6 +503,8 @@ def act(role, me, b):
     elif t == "delPlayer":  # works for any player; a sold player's price is refunded, the block is cleared if needed
         p = player(b["player"]) or fail("No player")
         tm = p["team"] and team(p["team"])
+        if tm and auction_closed():
+            fail("The auction has ended, so purses are locked. Reopen the auction before deleting a sold player")
         if tm:
             tm["purse"] += p["price"]
         if cur and cur["player"] == p["id"]:
@@ -510,6 +512,8 @@ def act(role, me, b):
         S["bids"].pop(p["id"], None)
         S["players"].remove(p)
     elif t == "clearPlayers":  # remove every player, refund all sales, empty the block
+        if auction_closed() and any(p["team"] for p in S["players"]):
+            fail("The auction has ended, so purses are locked. Reopen the auction before removing sold players")
         for p in S["players"]:
             tm = p["team"] and team(p["team"])
             if tm:
@@ -522,7 +526,9 @@ def act(role, me, b):
         for k in ("name", "captain"):
             if b.get(k):
                 tm[k] = b[k]
-        if b.get("purse") is not None:
+        if b.get("purse") is not None and int(b["purse"]) != tm["purse"]:
+            if auction_closed():  # the books are closed with the auction: not even the admin changes a purse afterwards
+                fail("The auction has ended, so purses are locked. Reopen the auction to change a purse")
             tm["purse"] = int(b["purse"])
         if "logo" in b:  # data URL from the admin's upload (resized in the browser); "" removes it
             lg = b["logo"] or ""
